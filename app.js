@@ -47,7 +47,7 @@ function renderProducts() {
               </button>`;
         } else {
             actionHTML = `<a href="${product.discordUrl || 'https://discord.gg/ESbR2wCGe3'}" target="_blank" rel="noopener" class="flex-1 py-3 rounded-xl bg-red-900/40 hover:bg-red-600 text-white font-bold text-sm transition-all border border-red-500/50 hover:border-red-400 hover:shadow-[0_0_15px_rgba(255,0,50,0.5)] flex items-center justify-center gap-2">
-                <i class="fa-brands fa-discord"></i> Order via Discord
+                <i class="fa-brands fa-discord"></i> ${product.linkLabel || 'Order via Discord'}
               </a>`;
         }
 
@@ -133,7 +133,7 @@ function openProductModal(id) {
     } else if (window.CART_ENABLED) {
         actionHTML = `<button onclick="addToCart('${product.id}'); closeProductModal();" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-900 text-white font-bold hover:shadow-[0_0_20px_rgba(255,0,50,0.5)] transition-all"><i class="fa-solid fa-cart-plus mr-2"></i>Add to Cart</button>`;
     } else {
-        actionHTML = `<a href="${product.discordUrl || 'https://discord.gg/ESbR2wCGe3'}" target="_blank" rel="noopener" class="block text-center w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-900 text-white font-bold hover:shadow-[0_0_20px_rgba(255,0,50,0.5)] transition-all"><i class="fa-brands fa-discord mr-2"></i>Order via Discord</a>`;
+        actionHTML = `<a href="${product.discordUrl || 'https://discord.gg/ESbR2wCGe3'}" target="_blank" rel="noopener" class="block text-center w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-900 text-white font-bold hover:shadow-[0_0_20px_rgba(255,0,50,0.5)] transition-all"><i class="fa-brands fa-discord mr-2"></i>${product.linkLabel || 'Order via Discord'}</a>`;
     }
     document.getElementById('pmAction').innerHTML = actionHTML;
 
@@ -683,7 +683,7 @@ window.addEventListener('scroll', () => {
             return;
         }
 
-        const LABELS = { 'index.html': 'HOME', 'rank.html': 'RANKS', 'topup.html': 'TOPUP COINS', 'shop.html': 'SHOP' };
+        const LABELS = { 'index.html': 'HOME', 'rank.html': 'RANKS', 'shop.html': 'SHOP' };
         const label = '→ ' + (LABELS[target.pathname.split('/').pop() || 'index.html'] || 'LOADING');
         html.style.setProperty('--pt-dest', '"' + label + '"');
         try { sessionStorage.setItem('selyux_nav', '1'); sessionStorage.setItem('selyux_dest', label); } catch (err) {}
