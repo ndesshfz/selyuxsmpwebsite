@@ -191,6 +191,7 @@ async function saveTranscriptToBlob(pathname, contents) {
   return put(pathname, contents, {
     access: 'private',
     addRandomSuffix: false,
+    allowOverwrite: true,
     contentType: 'text/html; charset=utf-8'
   });
 }
