@@ -205,6 +205,7 @@ async function discordUpload(route, payload, filename, contents) {
 function transcriptHtml(messages, channel, handledBy) {
   const ownerId = channel.topic?.match(/owner=(\d+)/)?.[1] || 'Unknown';
   const itemId = channel.topic?.match(/item=([a-z0-9-]+)/i)?.[1];
+  const minecraftUsername = channel.topic?.match(/minecraft=([A-Za-z0-9_]{3,16})/)?.[1] || 'Not provided';
   const ticketNumber = channel.topic?.match(/ticket=(\d+)/)?.[1] || channel.id;
   const product = products.get(itemId);
   const rows = [...messages].reverse().map(message => {
@@ -218,7 +219,7 @@ function transcriptHtml(messages, channel, handledBy) {
     }).join('');
     return `<article><header><strong>${author}</strong><time>${timestamp}</time></header><div>${body || '<em>(no text)</em>'}</div>${files ? `<ul>${files}</ul>` : ''}</article>`;
   }).join('\n');
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Ticket Transcript #${escapeHtml(ticketNumber)}</title><style>body{margin:0;padding:24px;background:#10090b;color:#eee;font:15px/1.6 system-ui,sans-serif}.wrap{max-width:900px;margin:auto}h1{color:#ff5966}.summary{padding:18px;border:1px solid #382126;border-radius:12px;background:#190d10}.summary p{margin:5px 0;color:#d8cfd1}article{padding:14px 0;border-top:1px solid #382126;overflow-wrap:anywhere}header{display:flex;gap:14px;align-items:baseline;margin-bottom:6px}time{color:#95898c;font-size:12px}a{color:#ff818a}</style><main class="wrap"><h1>TICKET TRANSCRIPT</h1><section class="summary"><p><strong>Customer:</strong> ${ownerId === 'Unknown' ? ownerId : `@${escapeHtml(ownerId)}`}</p><p><strong>Category:</strong> Rank Purchase</p><p><strong>Product:</strong> ${escapeHtml(product?.name || 'Unknown')}</p><p><strong>Ticket ID:</strong> #${escapeHtml(ticketNumber)}</p><p><strong>Handled by:</strong> @${escapeHtml(handledBy?.global_name || handledBy?.username || 'staff')}</p><p><strong>Payment:</strong> <a href="https://sociabuzz.com/yuxxstar_1">https://sociabuzz.com/yuxxstar_1</a></p></section><p>━━━━━━━━━━━━━━━━━━━━</p><p>SelyuxSMP Ticket Purchase · ${messages.length} messages</p>${rows || '<p>No messages found.</p>'}</main></html>`;
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Ticket Transcript #${escapeHtml(ticketNumber)}</title><style>body{margin:0;padding:24px;background:#10090b;color:#eee;font:15px/1.6 system-ui,sans-serif}.wrap{max-width:900px;margin:auto}h1{color:#ff5966}.summary{padding:18px;border:1px solid #382126;border-radius:12px;background:#190d10}.summary p{margin:5px 0;color:#d8cfd1}article{padding:14px 0;border-top:1px solid #382126;overflow-wrap:anywhere}header{display:flex;gap:14px;align-items:baseline;margin-bottom:6px}time{color:#95898c;font-size:12px}a{color:#ff818a}</style><main class="wrap"><h1>TICKET TRANSCRIPT</h1><section class="summary"><p><strong>Customer:</strong> ${ownerId === 'Unknown' ? ownerId : `@${escapeHtml(ownerId)}`}</p><p><strong>Category:</strong> Rank Purchase</p><p><strong>Product:</strong> ${escapeHtml(product?.name || 'Unknown')}</p><p><strong>Minecraft Username:</strong> ${escapeHtml(minecraftUsername)}</p><p><strong>Ticket ID:</strong> #${escapeHtml(ticketNumber)}</p><p><strong>Handled by:</strong> @${escapeHtml(handledBy?.global_name || handledBy?.username || 'staff')}</p><p><strong>Payment:</strong> <a href="https://sociabuzz.com/yuxxstar_1">https://sociabuzz.com/yuxxstar_1</a></p></section><p>━━━━━━━━━━━━━━━━━━━━</p><p>SelyuxSMP Ticket Purchase · ${messages.length} messages</p>${rows || '<p>No messages found.</p>'}</main></html>`;
 }
 
 async function editInteractionReply(interaction, content) {
@@ -347,7 +348,7 @@ app.get('/api/ticket/callback', callbackLimit, async (req, res) => {
     const ticketNumber = current
       ? (current.topic.match(/ticket=(\d+)/)?.[1] || '001')
       : String(channels.filter(channel => channel.type === 0 && channel.topic?.startsWith('selyux-rank-ticket ')).length + 1).padStart(3, '0');
-    const ticketTopic = `${ticketTopicPrefix} ticket=${ticketNumber}`;
+    const ticketTopic = `${ticketTopicPrefix} ticket=${ticketNumber} minecraft=${minecraftUsername}`;
     let ticket = current;
     if (!ticket) {
       const everyone = orderGuild;
@@ -368,9 +369,14 @@ app.get('/api/ticket/callback', callbackLimit, async (req, res) => {
       };
       if (process.env.DISCORD_TICKET_CATEGORY_ID) payload.parent_id = process.env.DISCORD_TICKET_CATEGORY_ID;
       ticket = await discordRequest(`/guilds/${orderGuild}/channels`, { method: 'POST', body: JSON.stringify(payload) });
+    } else if (!current.topic?.includes('minecraft=')) {
+      await discordRequest(`/channels/${current.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ topic: `${current.topic || ticketTopicPrefix} ticket=${ticketNumber} minecraft=${minecraftUsername}` })
+      });
     }
 
-    const content = `━━━━━━━━━━━━━━━━━━━━\n**TICKET TRANSCRIPT**\n\n**Customer:** <@${user.id}>\n**Category:** Rank Purchase\n**Product:** ${product.name}\n**Ticket ID:** #${ticketNumber}\n**Handled by:** <@&${staffRole}>\n\n**Payment:** https://sociabuzz.com/yuxxstar_1\n\n━━━━━━━━━━━━━━━━━━━━\nSelyuxSMP Ticket Purchase`;
+    const content = `━━━━━━━━━━━━━━━━━━━━\n**TICKET TRANSCRIPT**\n\n**Customer:** <@${user.id}>\n**Category:** Rank Purchase\n**Product:** ${product.name}\n**Minecraft Username:** ${minecraftUsername}\n**Ticket ID:** #${ticketNumber}\n**Handled by:** <@&${staffRole}>\n\n**Payment:** https://sociabuzz.com/yuxxstar_1\n\n━━━━━━━━━━━━━━━━━━━━\nSelyuxSMP Ticket Purchase`;
     await discordRequest(`/channels/${ticket.id}/messages`, {
       method: 'POST',
       body: JSON.stringify({
