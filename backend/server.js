@@ -203,7 +203,7 @@ async function discordUpload(route, payload, filename, contents) {
   return body;
 }
 
-function transcriptHtml(messages, channel) {
+function transcriptHtml(messages, channel, handledBy) {
   const rows = [...messages].reverse().map(message => {
     const author = escapeHtml(message.author?.global_name || message.author?.username || 'Unknown user');
     const timestamp = escapeHtml(message.timestamp || '');
@@ -216,7 +216,12 @@ function transcriptHtml(messages, channel) {
     const embeds = (message.embeds || []).map(embed => [embed.title, embed.description].filter(Boolean).map(escapeHtml).join('<br>')).filter(Boolean).join('<br>');
     return `<article><header><strong>${author}</strong><time>${timestamp}</time></header><div>${body || embeds || '<em>(no text)</em>'}</div>${attachmentList ? `<ul>${attachmentList}</ul>` : ''}</article>`;
   }).join('\n');
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Ticket transcript</title><style>body{margin:0;padding:24px;background:#10090b;color:#eee;font:15px/1.6 system-ui,sans-serif}.wrap{max-width:900px;margin:auto}h1{color:#ff5966}p{color:#b8aeb0}article{padding:14px 0;border-top:1px solid #382126;overflow-wrap:anywhere}header{display:flex;gap:14px;align-items:baseline;margin-bottom:6px}time{color:#95898c;font-size:12px}a{color:#ff818a}</style><main class="wrap"><h1>Selyux SMP · Ticket Transcript</h1><p>Channel: #${escapeHtml(channel.name || 'ticket')} · ${messages.length} messages</p>${rows || '<p>No messages found.</p>'}</main></html>`;
+  const ownerId = channel.topic?.match(/owner=(\d+)/)?.[1] || 'Unknown';
+  const itemId = channel.topic?.match(/item=([a-z0-9-]+)/i)?.[1];
+  const productName = products.get(itemId)?.name || 'Rank Purchase';
+  const customer = ownerId === 'Unknown' ? 'Unknown' : `<@${escapeHtml(ownerId)}>`;
+  const handled = handledBy?.id ? `<@${escapeHtml(handledBy.id)}>` : 'Unknown';
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Ticket transcript #${escapeHtml(channel.id)}</title><style>body{margin:0;padding:24px;background:#10090b;color:#eee;font:15px/1.6 system-ui,sans-serif}.wrap{max-width:900px;margin:auto}h1{color:#ff5966}.summary{padding:18px;border:1px solid #382126;border-radius:12px;background:#190d10}.summary p{margin:5px 0;color:#d8cfd1}article{padding:14px 0;border-top:1px solid #382126;overflow-wrap:anywhere}header{display:flex;gap:14px;align-items:baseline;margin-bottom:6px}time{color:#95898c;font-size:12px}a{color:#ff818a}.divider{color:#ff5966;letter-spacing:1px}</style><main class="wrap"><h1>TICKET TRANSCRIPT</h1><section class="summary"><p><strong>Customer:</strong> ${customer}</p><p><strong>Category:</strong> Rank Purchase</p><p><strong>Product:</strong> ${escapeHtml(productName)}</p><p><strong>Ticket ID:</strong> #${escapeHtml(channel.id)}</p><p><strong>Handled by:</strong> ${handled}</p><p><strong>Payment:</strong> <a href="https://sociabuzz.com/yuxxstar_1">https://sociabuzz.com/yuxxstar_1</a></p></section><p class="divider">━━━━━━━━━━━━━━━━━━━━</p><p>SelyuxSMP Ticket Purchase · ${messages.length} messages</p>${rows || '<p>No messages found.</p>'}</main></html>`;
 }
 
 function modalInput(customId, label, style, required, placeholder, value = '') {
@@ -307,7 +312,7 @@ Staf akan mengonfirmasi pesanan secara manual. Pesan ini bukan konfirmasi pembay
         before = batch[batch.length - 1].id;
         if (batch.length < 100) break;
       }
-      const html = transcriptHtml(messages, channel);
+      const html = transcriptHtml(messages, channel, member.user);
       const safeName = String(channel.name || 'ticket').replace(/[^a-z0-9-]/gi, '-').slice(0, 60);
       await discordUpload(`/channels/${channelId}/messages`, {
         content: 'Transcript tiket tersimpan untuk staf. Channel ini sekarang ditutup.',
