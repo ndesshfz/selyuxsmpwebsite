@@ -51,6 +51,9 @@ app.use(cookieSession({
 
 const startLimit = rateLimit({ windowMs: 10 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false });
 const callbackLimit = rateLimit({ windowMs: 10 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false });
+const minecraftStatusLimit = rateLimit({ windowMs: 5 * 60 * 1000, limit: 60, standardHeaders: 'draft-7', legacyHeaders: false });
+const storeOrigin = 'https://store.selyuxsmp.xyz';
+let minecraftStatusCache = { expiresAt: 0, data: null };
 
 function page(title, message, action = '') {
   const safeTitle = escapeHtml(title);
@@ -221,6 +224,47 @@ async function editInteractionReply(interaction, content) {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content })
   });
 }
+
+app.options('/api/minecraft/status', (req, res) => {
+  const origin = req.get('origin');
+  if (origin && origin !== storeOrigin) return res.sendStatus(403);
+  if (origin) res.setHeader('Access-Control-Allow-Origin', storeOrigin);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Accept');
+  return res.sendStatus(204);
+});
+
+app.get('/api/minecraft/status', minecraftStatusLimit, async (req, res) => {
+  const origin = req.get('origin');
+  if (origin && origin !== storeOrigin) return res.status(403).json({ error: 'Origin not allowed' });
+  if (origin) res.setHeader('Access-Control-Allow-Origin', storeOrigin);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Cache-Control', 'public, max-age=60');
+
+  if (minecraftStatusCache.data && Date.now() < minecraftStatusCache.expiresAt) {
+    return res.json(minecraftStatusCache.data);
+  }
+
+  try {
+    const response = await fetch('https://api.mcsrvstat.us/3/play.selyuxsmp.xyz', {
+      headers: { 'User-Agent': 'SelyuxSMPWebsite/1.0 (https://store.selyuxsmp.xyz)' },
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!response.ok) throw new Error(`Minecraft status provider returned ${response.status}`);
+    const status = await response.json();
+    const data = {
+      online: status.online === true,
+      playersOnline: status.online === true && Number.isInteger(status.players?.online) ? status.players.online : null,
+      maxPlayers: status.online === true && Number.isInteger(status.players?.max) ? status.players.max : null
+    };
+    minecraftStatusCache = { data, expiresAt: Date.now() + 5 * 60 * 1000 };
+    return res.json(data);
+  } catch (error) {
+    console.error('Minecraft server status lookup failed:', error.message);
+    return res.status(502).json({ error: 'Minecraft server status is unavailable' });
+  }
+});
 
 app.post('/api/discord/interactions', async (req, res) => {
   if (!verifyDiscordInteraction(req)) return res.sendStatus(401);

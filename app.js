@@ -529,6 +529,43 @@ function processOrder(e) {
     }, 1500);
 }
 
+// ===== LIVE MINECRAFT SERVER STATUS =====
+async function refreshMinecraftStatus() {
+    const statusEl = document.getElementById('serverStatus');
+    const countEl = document.getElementById('playerCount');
+    const dotEl = document.getElementById('serverStatusDot');
+    if (!statusEl || !countEl) return;
+
+    try {
+        const response = await fetch('https://selyuxsmp-ticket-backend.vercel.app/api/minecraft/status', {
+            headers: { Accept: 'application/json' },
+            cache: 'no-store'
+        });
+        if (!response.ok) throw new Error('Status request failed');
+        const status = await response.json();
+        statusEl.textContent = status.online ? 'SERVER ONLINE' : 'SERVER OFFLINE';
+        statusEl.classList.toggle('text-green-400', status.online);
+        statusEl.classList.toggle('text-red-400', !status.online);
+        statusEl.classList.remove('text-red-300');
+        if (dotEl) {
+            dotEl.classList.toggle('bg-green-500', status.online);
+            dotEl.classList.toggle('bg-red-500', !status.online);
+            dotEl.classList.toggle('animate-ping', status.online);
+        }
+        countEl.textContent = status.online ? (Number.isInteger(status.playersOnline) ? status.playersOnline : '—') : '0';
+    } catch (error) {
+        statusEl.textContent = 'STATUS UNAVAILABLE';
+        statusEl.classList.remove('text-green-400');
+        statusEl.classList.add('text-red-400');
+        statusEl.classList.remove('text-red-300');
+        if (dotEl) {
+            dotEl.classList.remove('bg-green-500', 'bg-red-500', 'animate-ping');
+            dotEl.classList.add('bg-gray-500');
+        }
+        countEl.textContent = '—';
+    }
+}
+
 // ===== UTILITIES =====
 function copyServerIP() {
     navigator.clipboard.writeText('play.selyuxsmp.xyz');
@@ -1051,6 +1088,8 @@ if (document.fonts && document.fonts.load) document.fonts.load('64px "Pirata One
 restoreCart();
 renderProducts();
 updateCartUI();
+refreshMinecraftStatus();
+setInterval(refreshMinecraftStatus, 5 * 60 * 1000);
 
 // shop page: style the tabs and park the pill on the active one
 if (document.querySelector('.category-btn') && currentCategory !== 'all') filterCategory(currentCategory, { instant: true });

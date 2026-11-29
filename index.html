@@ -141,8 +141,8 @@
     <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
         <div class="lg:col-span-7 space-y-6 text-center lg:text-left">
             <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full glass-panel border border-red-500/30 text-red-400 text-xs font-mono font-medium">
-                <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
-                <span>SERVER ONLINE &bull; <strong id="playerCount" class="text-white">100</strong> Players Online</span>
+                <span id="serverStatusDot" class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+                <span><strong id="serverStatus" class="text-red-300">CHECKING STATUS</strong> &bull; <strong id="playerCount" class="text-white">—</strong> Players Online</span>
             </div>
 
                 <h1 class="text-4xl sm:text-6xl font-extrabold tracking-tight text-white leading-tight">
@@ -240,6 +240,6 @@
     </footer>
 
 
-<script src="app.js"></script>
+<script src="app.js?v=live-status-2"></script>
 </body>
 </html>
