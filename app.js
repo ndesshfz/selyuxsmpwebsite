@@ -13,6 +13,7 @@ const formatPrice = (price) => 'Rp ' + price.toLocaleString('id-ID');
 // Each page defines: window.productsData (array), window.CATEGORIES (optional, for tab pages),
 // window.CART_ENABLED (true only on the topup page).
 let cart = [];
+let pendingCartProductId = null;
 let currentCategory = 'all';
 
 function renderProducts() {
@@ -37,7 +38,7 @@ function renderProducts() {
             .join('');
 
         let actionHTML;
-        if (product.ticketItem) {
+        if (product.ticketItem && !window.CART_ENABLED) {
             actionHTML = `<button type="button" onclick="openTicketForm('${product.id}')" class="flex-1 py-3 rounded-xl bg-red-900/40 hover:bg-red-600 text-white font-bold text-sm transition-all border border-red-500/50 hover:border-red-400 hover:shadow-[0_0_15px_rgba(255,0,50,0.5)] flex items-center justify-center gap-2">
                 <i class="fa-solid fa-ticket"></i> Checkout
               </button>`;
@@ -132,7 +133,7 @@ function openProductModal(id) {
         .join('');
 
     let actionHTML;
-    if (product.ticketItem) {
+    if (product.ticketItem && !window.CART_ENABLED) {
         actionHTML = `<button type="button" onclick="closeProductModal(); openTicketForm('${product.id}');" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-900 text-white font-bold hover:shadow-[0_0_20px_rgba(255,0,50,0.5)] transition-all"><i class="fa-solid fa-ticket mr-2"></i>Checkout</button>`;
     } else if (product.pageUrl) {
         actionHTML = `<a href="${product.pageUrl}" class="page-link block text-center w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-900 text-white font-bold hover:shadow-[0_0_20px_rgba(255,0,50,0.5)] transition-all"><i class="fa-solid ${product.linkIcon || 'fa-arrow-right'} mr-2"></i>${product.linkLabel || 'View'}</a>`;
@@ -155,6 +156,7 @@ function openTicketForm(id) {
     const product = (window.productsData || []).find(p => p.id === id);
     const modal = document.getElementById('ticketFormModal');
     if (!product || !product.ticketItem || !modal) return;
+    pendingCartProductId = product.id;
     document.getElementById('ticketItem').value = product.ticketItem;
     document.getElementById('ticketRankName').innerText = product.name;
     document.getElementById('ticketRankPrice').innerText = formatPrice(finalPrice(product));
@@ -265,9 +267,11 @@ function filterCategory(cat, opts) {
 
 // ===== CART LOGIC (only wired up on pages with window.CART_ENABLED = true) =====
 function addToCart(id) {
-    const product = window.productsData.find(p => p.id === id);
+    const product = (window.productsData || []).find(p => p.id === id);
     if (!product) return;
+    if (window.RANK_CART_ENABLED && cart.some(item => item.id === id)) return;
     cart.push(product);
+    saveCart();
     updateCartUI();
 
     const cartBadge = document.getElementById('cartBadge');
@@ -279,7 +283,26 @@ function addToCart(id) {
 
 function removeFromCart(index) {
     cart.splice(index, 1);
+    saveCart();
     updateCartUI();
+}
+
+function saveCart() {
+    try { sessionStorage.setItem('selyux_rank_cart', JSON.stringify(cart.map(item => item.id))); } catch (e) {}
+}
+
+function restoreCart() {
+    if (!window.RANK_CART_ENABLED) return;
+    try {
+        const ids = JSON.parse(sessionStorage.getItem('selyux_rank_cart') || '[]');
+        cart = ids.map(id => (window.productsData || []).find(product => product.id === id)).filter(Boolean);
+    } catch (e) { cart = []; }
+}
+
+function prepareRankCheckout() {
+    if (!window.RANK_CART_ENABLED || !pendingCartProductId) return;
+    cart = cart.filter(item => item.id !== pendingCartProductId);
+    saveCart();
 }
 
 function updateCartUI() {
@@ -302,14 +325,15 @@ function updateCartUI() {
     let total = 0;
 
     cart.forEach((item, index) => {
-        total += item.price;
+        const itemPrice = finalPrice(item);
+        total += itemPrice;
         list.innerHTML += `
             <div class="glass-panel p-3 rounded-xl flex items-center justify-between border border-red-900/40">
                 <div>
                     <div class="text-sm font-bold text-white">${item.name}</div>
-                    <div class="text-xs font-mono text-red-400">${formatPrice(item.price)}</div>
+                    <div class="text-xs font-mono text-red-400">${formatPrice(itemPrice)}</div>
                 </div>
-                <button onclick="removeFromCart(${index})" class="text-gray-500 hover:text-red-500 p-2"><i class="fa-solid fa-trash"></i></button>
+                <div class="flex items-center gap-2"><button type="button" onclick="proceedToCheckout(${index})" class="px-3 py-2 rounded-lg bg-red-900/60 hover:bg-red-700 text-white text-xs font-bold">Checkout</button><button type="button" onclick="removeFromCart(${index})" aria-label="Remove ${item.name}" class="text-gray-500 hover:text-red-500 p-2"><i class="fa-solid fa-trash"></i></button></div>
             </div>
         `;
     });
@@ -337,7 +361,14 @@ function toggleCart() {
 }
 
 // ===== CHECKOUT (simulated — no real payment gateway wired up yet) =====
-function proceedToCheckout() {
+function proceedToCheckout(index = 0) {
+    if (window.RANK_CART_ENABLED) {
+        const product = cart[index];
+        if (!product) return;
+        toggleCart();
+        openTicketForm(product.id);
+        return;
+    }
     toggleCart();
     document.getElementById('checkoutModal').classList.remove('hidden');
     document.getElementById('checkoutForm').classList.remove('hidden');
@@ -891,6 +922,7 @@ if (document.fonts && document.fonts.load) document.fonts.load('64px "Pirata One
 })();
 
 // ===== INIT (safe no-ops on pages without these elements) =====
+restoreCart();
 renderProducts();
 updateCartUI();
 

@@ -123,6 +123,10 @@
                     <span id="copyTooltip" class="absolute -bottom-8 left-1/2 -translate-x-1/2 bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded opacity-0 pointer-events-none transition-opacity">Copied!</span>
                 </button>
 
+                <button type="button" onclick="toggleCart()" class="relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-red-950/50 border border-red-500/40 text-white hover:bg-red-900/70 transition-all" aria-label="Open cart">
+                    <i class="fa-solid fa-cart-shopping text-red-400"></i><span class="hidden sm:inline">Cart</span>
+                    <span id="cartBadge" class="min-w-5 h-5 px-1 rounded-full bg-red-600 text-white text-[10px] inline-flex items-center justify-center">0</span>
+                </button>
                 <button id="mobileMenuBtn" class="md:hidden text-gray-300 hover:text-red-500 text-2xl focus:outline-none ml-1">
                     <i class="fa-solid fa-bars"></i>
                 </button>
@@ -148,6 +152,13 @@
         </div>
 
         <div id="productsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        <div id="cartDrawer" class="opacity-0 pointer-events-none fixed inset-0 z-[75] bg-black/70 backdrop-blur-sm transition-opacity" onclick="if(event.target===this)toggleCart()" aria-hidden="true">
+            <aside id="cartPanel" class="translate-x-full ml-auto h-full w-full max-w-md glass-panel border-l border-red-500/30 p-6 flex flex-col transition-transform duration-300" aria-label="Shopping cart">
+                <div class="flex items-center justify-between mb-6"><div><div class="text-xs text-red-400 font-mono uppercase tracking-widest">Selyux SMP Store</div><h2 class="text-2xl text-white font-bold">Your Cart</h2></div><button type="button" onclick="toggleCart()" class="text-gray-400 hover:text-white text-2xl" aria-label="Close cart"><i class="fa-solid fa-xmark"></i></button></div>
+                <div id="cartItemsList" class="space-y-3 flex-1 overflow-y-auto"><div class="text-center py-10 text-gray-500 text-sm"><i class="fa-solid fa-box-open text-3xl mb-3 opacity-50 block"></i>Your cart is empty.</div></div>
+                <div class="border-t border-red-900/50 pt-5 mt-4"><div class="flex justify-between text-sm text-gray-300 mb-4"><span>Total</span><strong id="cartTotalPrice" class="text-red-400 font-mono">Rp 0</strong></div><button id="btnCheckout" type="button" onclick="proceedToCheckout()" disabled class="w-full py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-900 text-white font-bold disabled:opacity-40 disabled:cursor-not-allowed"><i class="fa-solid fa-ticket mr-2"></i>Continue to checkout</button><p class="text-[11px] text-gray-500 mt-3">Each rank order opens its own Discord support ticket.</p></div>
+            </aside>
+        </div>
         <div id="ticketFormModal" class="hidden fixed inset-0 z-[80] bg-black/80 backdrop-blur-sm px-4 py-8 flex items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="ticketFormTitle" aria-hidden="true">
             <div class="glass-panel rounded-2xl w-full max-w-lg p-6 sm:p-8 border border-red-500/30 relative max-h-[90vh] overflow-y-auto">
                 <button type="button" onclick="closeTicketForm()" aria-label="Close checkout form" class="absolute top-4 right-4 text-gray-400 hover:text-red-400 text-xl"><i class="fa-solid fa-xmark"></i></button>
@@ -158,7 +169,7 @@
                     <div><div class="text-[10px] text-gray-500 font-mono uppercase tracking-wider">Selected rank</div><div id="ticketRankName" class="font-heading font-bold text-white mt-1"></div></div>
                     <div id="ticketRankPrice" class="text-right font-mono font-bold text-red-400"></div>
                 </div>
-                <form action="https://selyuxsmp-ticket-backend.vercel.app/api/ticket/start" method="post" class="flex flex-col gap-3">
+                <form action="https://selyuxsmp-ticket-backend.vercel.app/api/ticket/start" method="post" onsubmit="prepareRankCheckout()" class="flex flex-col gap-3">
                     <input id="ticketItem" name="item" type="hidden" required>
                     <label for="minecraftUsername" class="text-sm font-bold text-gray-200">Minecraft username (IGN)</label>
                     <input id="minecraftUsername" name="minecraftUsername" type="text" required minlength="3" maxlength="16" pattern="[A-Za-z0-9_]{3,16}" autocomplete="off" placeholder="Your Minecraft username" title="Use 3–16 letters, numbers, or underscores" class="w-full bg-black/60 border border-red-900/50 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-red-500">
@@ -190,7 +201,8 @@
 
 
 <script>
-    window.CART_ENABLED = false;
+    window.CART_ENABLED = true;
+    window.RANK_CART_ENABLED = true;
     window.productsData = [
         { id: 'selyux',    name: 'SELYUX',    category: 'rank', price: 30000,  discordUrl: 'https://discord.gg/ESbR2wCGe3', linkLabel: 'CheckOut', linkIcon: 'fa-discord', features: ['/kit selyux', '10 homes', 'Bonus Money 500K', 'Selyux Prefix', '/ec'] },
         { id: 'selyuxplus',name: 'SELYUX+',   category: 'rank', price: 60000,  discordUrl: 'https://discord.gg/ESbR2wCGe3', linkLabel: 'CheckOut', linkIcon: 'fa-discord', features: ['/kit selyux+', '15 homes', 'Bonus Money 800K', 'Selyux+ Prefix', '/ec'] },
@@ -218,6 +230,6 @@
         p.linkLabel = 'Checkout';
     });
 </script>
-<script src="app.js?v=rank-ticket-1"></script>
+<script src="app.js?v=rank-cart-1"></script>
 </body>
 </html>
