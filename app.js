@@ -315,14 +315,14 @@ function animateCartFly(sourceButton) {
         { transform: 'translate(0, 0) scale(1)', opacity: 1 },
         { transform: `translate(${dx * 0.55}px, ${dy * 0.45 - 36}px) scale(0.8)`, opacity: 1, offset: 0.55 },
         { transform: `translate(${dx}px, ${dy}px) scale(0.25)`, opacity: 0 }
-    ], { duration: 680, easing: 'cubic-bezier(.22,.8,.32,1)' });
+    ], { duration: 1150, easing: 'cubic-bezier(.22,.8,.32,1)' });
     animation.onfinish = () => flyer.remove();
 
     target.animate([
         { transform: 'scale(1)', boxShadow: '0 0 0 rgba(255,40,70,0)' },
         { transform: 'scale(1.12)', boxShadow: '0 0 24px rgba(255,40,70,.65)' },
         { transform: 'scale(1)', boxShadow: '0 0 0 rgba(255,40,70,0)' }
-    ], { duration: 480, easing: 'ease-out' });
+    ], { duration: 700, easing: 'ease-out' });
 }
 
 function showCartToast(message) {
