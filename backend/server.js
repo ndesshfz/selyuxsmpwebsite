@@ -34,6 +34,10 @@ if (missing.length) {
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(express.urlencoded({ extended: false, limit: '2kb' }));
+app.use(express.json({
+  limit: '8kb',
+  verify(req, res, buffer) { req.rawBody = Buffer.from(buffer); }
+}));
 app.use(cookieSession({
   name: 'selyux_ticket',
   keys: [process.env.SESSION_SECRET],
@@ -166,6 +170,186 @@ function htmlError(res, status, title, message) {
   return res.status(status).type('html').send(page(title, message, '<a class="button button-primary" href="/rank.html" style="margin-top:20px">Back to ranks →</a>'));
 }
 
+function verifyDiscordInteraction(req) {
+  const signature = req.get('x-signature-ed25519');
+  const timestamp = req.get('x-signature-timestamp');
+  if (!process.env.DISCORD_PUBLIC_KEY || !signature || !timestamp || !req.rawBody || !/^\d{10,}$/.test(timestamp)) return false;
+  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
+  try {
+    const key = Buffer.from(`302a300506032b6570032100${process.env.DISCORD_PUBLIC_KEY}`, 'hex');
+    return crypto.verify(null, Buffer.concat([Buffer.from(timestamp), req.rawBody]), { key, format: 'der', type: 'spki' }, Buffer.from(signature, 'hex'));
+  } catch { return false; }
+}
+
+function discordButton(customId, label, style = 1) {
+  return { type: 2, style, label, custom_id: customId };
+}
+
+async function discordUpload(route, payload, filename, contents) {
+  const form = new FormData();
+  form.set('payload_json', JSON.stringify(payload));
+  form.set('files[0]', new Blob([contents], { type: 'text/html;charset=utf-8' }), filename);
+  const response = await fetch(`${apiBase}${route}`, {
+    method: 'POST',
+    headers: { Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}` },
+    body: form
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(`Discord transcript upload failed (${response.status})`);
+    console.error('Discord transcript upload error', response.status, body?.message || 'No response details');
+    throw error;
+  }
+  return body;
+}
+
+function transcriptHtml(messages, channel) {
+  const rows = [...messages].reverse().map(message => {
+    const author = escapeHtml(message.author?.global_name || message.author?.username || 'Unknown user');
+    const timestamp = escapeHtml(message.timestamp || '');
+    const body = escapeHtml(message.content || '').replace(/\n/g, '<br>');
+    const attachmentList = (message.attachments || []).map(file => {
+      const url = String(file.url || '');
+      if (!/^https:\/\/(cdn\.discordapp\.com|media\.discordapp\.net)\//i.test(url)) return '';
+      return `<li><a href="${escapeHtml(url)}">${escapeHtml(file.filename || 'Attachment')}</a></li>`;
+    }).join('');
+    const embeds = (message.embeds || []).map(embed => [embed.title, embed.description].filter(Boolean).map(escapeHtml).join('<br>')).filter(Boolean).join('<br>');
+    return `<article><header><strong>${author}</strong><time>${timestamp}</time></header><div>${body || embeds || '<em>(no text)</em>'}</div>${attachmentList ? `<ul>${attachmentList}</ul>` : ''}</article>`;
+  }).join('\n');
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Ticket transcript</title><style>body{margin:0;padding:24px;background:#10090b;color:#eee;font:15px/1.6 system-ui,sans-serif}.wrap{max-width:900px;margin:auto}h1{color:#ff5966}p{color:#b8aeb0}article{padding:14px 0;border-top:1px solid #382126;overflow-wrap:anywhere}header{display:flex;gap:14px;align-items:baseline;margin-bottom:6px}time{color:#95898c;font-size:12px}a{color:#ff818a}</style><main class="wrap"><h1>Selyux SMP · Ticket Transcript</h1><p>Channel: #${escapeHtml(channel.name || 'ticket')} · ${messages.length} messages</p>${rows || '<p>No messages found.</p>'}</main></html>`;
+}
+
+function modalInput(customId, label, style, required, placeholder, value = '') {
+  const input = { type: 4, custom_id: customId, style, label, required, max_length: style === 2 ? 300 : 16, placeholder };
+  if (required) input.min_length = 3;
+  if (value) input.value = value;
+  return { type: 1, components: [input] };
+}
+
+app.post('/api/discord/interactions', async (req, res) => {
+  if (!verifyDiscordInteraction(req)) return res.sendStatus(401);
+  const interaction = req.body;
+  if (interaction?.type === 1) return res.json({ type: 1 });
+
+  const customId = interaction?.data?.custom_id || '';
+  if (interaction?.type === 3 && customId.startsWith('rankform:')) {
+    const [, itemId, ownerId, minecraftUsername] = customId.split(':');
+    if (!products.has(itemId) || interaction.member?.user?.id !== ownerId || !/^[A-Za-z0-9_]{3,16}$/.test(minecraftUsername || '')) {
+      return res.json({ type: 4, data: { content: 'Form ini hanya bisa dibuka oleh pemilik tiket. Silakan hubungi staf jika perlu bantuan.', flags: 64 } });
+    }
+    return res.json({
+      type: 9,
+      data: {
+        custom_id: `ranksubmit:${itemId}:${ownerId}`,
+        title: 'Detail Pesanan Rank',
+        components: [
+          modalInput('minecraft_username', 'Username Minecraft', 1, true, 'Contoh: SelyuxPlayer', minecraftUsername),
+          modalInput('staff_note', 'Catatan untuk staf (opsional)', 2, false, 'Tulis catatan tambahan di sini')
+        ]
+      }
+    });
+  }
+
+  if (interaction?.type === 5 && customId.startsWith('ranksubmit:')) {
+    const [, itemId, ownerId] = customId.split(':');
+    if (!products.has(itemId) || interaction.member?.user?.id !== ownerId) {
+      return res.json({ type: 4, data: { content: 'Form ini bukan milik tiketmu.', flags: 64 } });
+    }
+    const fields = interaction.data?.components || [];
+    const values = Object.fromEntries(fields.flatMap(row => row.components || []).map(field => [field.custom_id, field.value || '']));
+    const minecraftUsername = String(values.minecraft_username || '').trim();
+    const staffNote = String(values.staff_note || '').trim().slice(0, 300);
+    if (!/^[A-Za-z0-9_]{3,16}$/.test(minecraftUsername)) {
+      return res.json({ type: 4, data: { content: 'Username Minecraft harus 3–16 karakter: huruf, angka, atau underscore.', flags: 64 } });
+    }
+    const product = products.get(itemId);
+    const content = `<@&${staffRole}> <@${ownerId}> **Detail pesanan ${product.name} (${product.price})**\nUsername Minecraft: **${escapeHtml(minecraftUsername)}**${staffNote ? `\nCatatan: ${escapeHtml(staffNote)}` : ''}\n
+Staf akan mengonfirmasi pesanan secara manual. Pesan ini bukan konfirmasi pembayaran.`;
+    const message = { content, allowed_mentions: { parse: [], users: [ownerId], roles: [staffRole] }, components: [] };
+    res.json({ type: 5, data: { flags: 64 } });
+    try {
+      await discordRequest(`/channels/${interaction.channel_id}/messages`, { method: 'POST', body: JSON.stringify(message) });
+      await fetch(`${apiBase}/webhooks/${interaction.application_id}/${interaction.token}/messages/@original`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: 'Form berhasil dikirim ke staf. Kamu bisa lanjut ngobrol di tiket ini.' })
+      });
+    } catch (error) {
+      console.error('Could not post submitted rank form:', error.message);
+      await fetch(`${apiBase}/webhooks/${interaction.application_id}/${interaction.token}/messages/@original`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: 'Form belum berhasil dikirim. Coba tekan Isi Form lagi atau hubungi staf.' })
+      }).catch(() => {});
+    }
+    return;
+  }
+
+  if (interaction?.type === 3 && customId.startsWith('rankclose:')) {
+    const [, ownerId] = customId.split(':');
+    const member = interaction.member;
+    const isOwner = member?.user?.id === ownerId;
+    const isStaff = Array.isArray(member?.roles) && member.roles.includes(staffRole);
+    if (!isOwner && !isStaff) {
+      return res.json({ type: 4, data: { content: 'Hanya pemilik tiket atau staf yang bisa menutup tiket ini.', flags: 64 } });
+    }
+
+    res.json({ type: 5, data: { flags: 64 } });
+    try {
+      const channelId = interaction.channel_id;
+      const channel = await discordRequest(`/channels/${channelId}`);
+      const messages = [];
+      let before;
+      for (let page = 0; page < 10; page++) {
+        const query = new URLSearchParams({ limit: '100' });
+        if (before) query.set('before', before);
+        const batch = await discordRequest(`/channels/${channelId}/messages?${query}`);
+        if (!Array.isArray(batch) || batch.length === 0) break;
+        messages.push(...batch);
+        before = batch[batch.length - 1].id;
+        if (batch.length < 100) break;
+      }
+      const html = transcriptHtml(messages, channel);
+      const safeName = String(channel.name || 'ticket').replace(/[^a-z0-9-]/gi, '-').slice(0, 60);
+      await discordUpload(`/channels/${channelId}/messages`, {
+        content: 'Transcript tiket tersimpan untuk staf. Channel ini sekarang ditutup.',
+        allowed_mentions: { parse: [], users: [], roles: [] }
+      }, `${safeName}-transcript.html`, html);
+
+      const overwrites = (channel.permission_overwrites || []).map(overwrite => {
+        if (overwrite.type !== 1 || overwrite.id !== ownerId) return overwrite;
+        const sendMessages = 1n << 11n;
+        return { ...overwrite, allow: String(BigInt(overwrite.allow || '0') & ~sendMessages), deny: String(BigInt(overwrite.deny || '0') | sendMessages) };
+      });
+      const closedName = channel.name.startsWith('closed-') ? channel.name : `closed-${channel.name}`.slice(0, 100);
+      await discordRequest(`/channels/${channelId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ name: closedName, permission_overwrites: overwrites })
+      });
+      if (interaction.message?.id) {
+        await discordRequest(`/channels/${channelId}/messages/${interaction.message.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            content: 'Tiket ditutup. Transcript HTML sudah dilampirkan di channel ini.',
+            components: [{ type: 1, components: [{ ...discordButton('rankclosed', 'Tiket ditutup', 2), disabled: true }] }]
+          })
+        });
+      }
+      await fetch(`${apiBase}/webhooks/${interaction.application_id}/${interaction.token}/messages/@original`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: `Tiket ditutup. Transcript ${messages.length} pesan sudah dilampirkan di channel.` })
+      });
+    } catch (error) {
+      console.error('Could not close ticket or create transcript:', error.message);
+      await fetch(`${apiBase}/webhooks/${interaction.application_id}/${interaction.token}/messages/@original`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: 'Tiket belum berhasil ditutup. Coba lagi atau minta bantuan staf.' })
+      }).catch(() => {});
+    }
+    return;
+  }
+
+  return res.json({ type: 4, data: { content: 'Interaksi tidak dikenali.', flags: 64 } });
+});
+
 app.post('/api/ticket/start', startLimit, (req, res) => {
   const itemId = String(req.body?.item || '');
   const minecraftUsername = String(req.body?.minecraftUsername || '').trim();
@@ -247,10 +431,17 @@ app.get('/api/ticket/callback', callbackLimit, async (req, res) => {
       ticket = await discordRequest(`/guilds/${orderGuild}/channels`, { method: 'POST', body: JSON.stringify(payload) });
     }
 
-    const content = `<@${user.id}> Rank ticket request: **${product.name}** — ${product.price}. Minecraft username: **${minecraftUsername}**. Staff will follow up here and manually confirm the order. This ticket request is not a payment confirmation.`;
+    const content = `<@${user.id}> Ticket untuk **${product.name} — ${product.price}** sudah siap. Tekan tombol di bawah untuk mengisi atau mengecek detail pesanan. Staf akan mengonfirmasi pesanan secara manual; tiket ini bukan konfirmasi pembayaran.`;
     await discordRequest(`/channels/${ticket.id}/messages`, {
       method: 'POST',
-      body: JSON.stringify({ content, allowed_mentions: { parse: [], users: [user.id], roles: [] } })
+      body: JSON.stringify({
+        content,
+        allowed_mentions: { parse: [], users: [user.id], roles: [] },
+        components: [
+          { type: 1, components: [discordButton(`rankform:${session.itemId}:${user.id}:${minecraftUsername}`, 'Isi Form Pesanan')] },
+          { type: 1, components: [discordButton(`rankclose:${user.id}`, 'Tutup & Buat Transcript', 2)] }
+        ]
+      })
     });
 
     const link = `https://discord.com/channels/${orderGuild}/${ticket.id}`;
