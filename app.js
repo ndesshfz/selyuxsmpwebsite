@@ -47,7 +47,7 @@ function renderProducts() {
                 <i class="fa-solid ${product.linkIcon || 'fa-arrow-right'}"></i> ${product.linkLabel || 'View'}
               </a>`;
         } else if (window.CART_ENABLED) {
-            actionHTML = `<button onclick="addToCart('${product.id}')" class="flex-1 py-3 rounded-xl bg-red-900/40 hover:bg-red-600 text-white font-bold text-sm transition-all border border-red-500/50 hover:border-red-400 hover:shadow-[0_0_15px_rgba(255,0,50,0.5)] flex items-center justify-center gap-2">
+            actionHTML = `<button onclick="addToCart('${product.id}', this)" class="flex-1 py-3 rounded-xl bg-red-900/40 hover:bg-red-600 text-white font-bold text-sm transition-all border border-red-500/50 hover:border-red-400 hover:shadow-[0_0_15px_rgba(255,0,50,0.5)] flex items-center justify-center gap-2">
                 <i class="fa-solid fa-cart-plus"></i> Add to Cart
               </button>`;
         } else {
@@ -138,7 +138,7 @@ function openProductModal(id) {
     } else if (product.pageUrl) {
         actionHTML = `<a href="${product.pageUrl}" class="page-link block text-center w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-900 text-white font-bold hover:shadow-[0_0_20px_rgba(255,0,50,0.5)] transition-all"><i class="fa-solid ${product.linkIcon || 'fa-arrow-right'} mr-2"></i>${product.linkLabel || 'View'}</a>`;
     } else if (window.CART_ENABLED) {
-        actionHTML = `<button onclick="addToCart('${product.id}'); closeProductModal();" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-900 text-white font-bold hover:shadow-[0_0_20px_rgba(255,0,50,0.5)] transition-all"><i class="fa-solid fa-cart-plus mr-2"></i>Add to Cart</button>`;
+        actionHTML = `<button onclick="addToCart('${product.id}', this); closeProductModal();" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-900 text-white font-bold hover:shadow-[0_0_20px_rgba(255,0,50,0.5)] transition-all"><i class="fa-solid fa-cart-plus mr-2"></i>Add to Cart</button>`;
     } else {
         actionHTML = `<a href="${product.discordUrl || 'https://discord.gg/ESbR2wCGe3'}" target="_blank" rel="noopener" class="block text-center w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-900 text-white font-bold hover:shadow-[0_0_20px_rgba(255,0,50,0.5)] transition-all"><i class="fa-brands fa-discord mr-2"></i>${product.linkLabel || 'Order via Discord'}</a>`;
     }
@@ -266,7 +266,7 @@ function filterCategory(cat, opts) {
 
 
 // ===== CART LOGIC (only wired up on pages with window.CART_ENABLED = true) =====
-function addToCart(id) {
+function addToCart(id, sourceButton) {
     const product = (window.productsData || []).find(p => p.id === id);
     if (!product) return;
     if (cart.some(item => item.id === id)) {
@@ -276,7 +276,7 @@ function addToCart(id) {
     cart.push(product);
     saveCart();
     updateCartUI();
-    showCartToast(`${product.name} added to cart`);
+    animateCartFly(sourceButton);
 
     const cartBadge = document.getElementById('cartBadge');
     if (cartBadge) {
@@ -294,6 +294,35 @@ function removeFromCart(index) {
 function saveCart() {
     const key = window.SHOP_CART_ENABLED ? 'selyux_shop_cart' : 'selyux_rank_cart';
     try { sessionStorage.setItem(key, JSON.stringify(cart.map(item => item.id))); } catch (e) {}
+}
+
+function animateCartFly(sourceButton) {
+    const target = document.getElementById('cartButton');
+    if (!sourceButton || !target || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const from = sourceButton.getBoundingClientRect();
+    const to = target.getBoundingClientRect();
+    const flyer = document.createElement('span');
+    flyer.className = 'fixed z-[120] pointer-events-none flex h-9 w-9 items-center justify-center rounded-full border border-red-300 bg-red-600 text-white shadow-[0_0_22px_rgba(255,30,55,0.8)]';
+    flyer.innerHTML = '<i class="fa-solid fa-cart-plus"></i>';
+    flyer.style.left = `${from.left + from.width / 2 - 18}px`;
+    flyer.style.top = `${from.top + from.height / 2 - 18}px`;
+    document.body.appendChild(flyer);
+
+    const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+    const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+    const animation = flyer.animate([
+        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+        { transform: `translate(${dx * 0.55}px, ${dy * 0.45 - 36}px) scale(0.8)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(${dx}px, ${dy}px) scale(0.25)`, opacity: 0 }
+    ], { duration: 680, easing: 'cubic-bezier(.22,.8,.32,1)' });
+    animation.onfinish = () => flyer.remove();
+
+    target.animate([
+        { transform: 'scale(1)', boxShadow: '0 0 0 rgba(255,40,70,0)' },
+        { transform: 'scale(1.12)', boxShadow: '0 0 24px rgba(255,40,70,.65)' },
+        { transform: 'scale(1)', boxShadow: '0 0 0 rgba(255,40,70,0)' }
+    ], { duration: 480, easing: 'ease-out' });
 }
 
 function showCartToast(message) {
