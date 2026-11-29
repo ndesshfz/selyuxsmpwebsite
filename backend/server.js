@@ -1,0 +1,175 @@
+import 'dotenv/config';
+import crypto from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import cookieSession from 'cookie-session';
+import { rateLimit } from 'express-rate-limit';
+
+const app = express();
+const backendRoot = path.dirname(fileURLToPath(import.meta.url));
+const frontendRoot = path.resolve(backendRoot, '../selyuxfrontend');
+const port = Number(process.env.PORT || 3000);
+const apiBase = 'https://discord.com/api/v10';
+const orderGuild = process.env.DISCORD_GUILD_ID;
+const staffRole = process.env.DISCORD_STAFF_ROLE_ID;
+const products = new Map([
+  ['selyux', { name: 'SELYUX', price: 'Rp 21.000' }],
+  ['selyux-plus', { name: 'SELYUX+', price: 'Rp 42.000' }],
+  ['overlord', { name: 'OVERLORD', price: 'Rp 56.000' }],
+  ['custom', { name: 'CUSTOM', price: 'Rp 98.000' }],
+  ['donatur', { name: 'DONATUR', price: 'Rp 210.000' }],
+  ['donatur-plus-plus', { name: 'DONATUR++', price: 'Rp 420.000' }],
+  ['ultra-donatur', { name: 'ULTRA DONATUR', price: 'Rp 630.000' }],
+  ['investor', { name: 'INVESTOR', price: 'Rp 4.900.000' }]
+]);
+
+const required = ['SESSION_SECRET','APP_BASE_URL','DISCORD_CLIENT_ID','DISCORD_CLIENT_SECRET','DISCORD_REDIRECT_URI','DISCORD_BOT_TOKEN','DISCORD_GUILD_ID','DISCORD_STAFF_ROLE_ID'];
+const missing = required.filter(key => !process.env[key]);
+if (missing.length) {
+  console.error(`Missing required environment settings: ${missing.join(', ')}`);
+  process.exit(1);
+}
+
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+app.use(express.urlencoded({ extended: false, limit: '2kb' }));
+app.use(cookieSession({
+  name: 'selyux_ticket',
+  keys: [process.env.SESSION_SECRET],
+  httpOnly: true,
+  sameSite: 'lax',
+  secure: process.env.NODE_ENV === 'production',
+  maxAge: 10 * 60 * 1000
+}));
+
+const startLimit = rateLimit({ windowMs: 10 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false });
+const callbackLimit = rateLimit({ windowMs: 10 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false });
+
+function page(title, message, action = '') {
+  const safeTitle = escapeHtml(title);
+  const safeMessage = escapeHtml(message);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101114"><title>${safeTitle} — Selyux SMP</title><link rel="stylesheet" href="/styles.css"></head><body><main class="shell" style="min-height:100vh;display:grid;place-items:center"><section class="community-card" style="width:min(680px,100%);display:block"><div class="eyebrow">SELYUX SMP / RANK SUPPORT</div><h1 style="font:700 clamp(32px,6vw,48px)/1.1 Manrope,sans-serif;letter-spacing:-.05em;margin:20px 0 12px">${safeTitle}</h1><p style="color:#a5a7ac">${safeMessage}</p>${action}</section></main></body></html>`;
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function discordRequest(route, options = {}) {
+  const response = await fetch(`${apiBase}${route}`, {
+    ...options,
+    headers: { Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}`, 'Content-Type': 'application/json', ...options.headers }
+  });
+  const body = response.status === 204 ? null : await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(`Discord API request failed (${response.status})`);
+    error.status = response.status;
+    console.error('Discord API error', response.status, body?.message || 'No response details');
+    throw error;
+  }
+  return body;
+}
+
+function htmlError(res, status, title, message) {
+  return res.status(status).type('html').send(page(title, message, '<a class="button button-primary" href="/rank.html" style="margin-top:20px">Back to ranks →</a>'));
+}
+
+app.post('/api/ticket/start', startLimit, (req, res) => {
+  const itemId = String(req.body?.item || '');
+  const minecraftUsername = String(req.body?.minecraftUsername || '').trim();
+  if (!products.has(itemId)) return htmlError(res, 400, 'Rank not found', 'Choose a rank from the official store to start a support ticket.');
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(minecraftUsername)) return htmlError(res, 400, 'Check your Minecraft username', 'Enter a username with 3–16 letters, numbers, or underscores, then submit the form again.');
+
+  const state = crypto.randomBytes(32).toString('hex');
+  req.session = { oauthState: state, itemId, minecraftUsername, issuedAt: Date.now() };
+  const authorize = new URL('https://discord.com/oauth2/authorize');
+  authorize.search = new URLSearchParams({
+    client_id: process.env.DISCORD_CLIENT_ID,
+    redirect_uri: process.env.DISCORD_REDIRECT_URI,
+    response_type: 'code',
+    scope: 'identify guilds.members.read',
+    state
+  }).toString();
+  res.redirect(authorize.toString());
+});
+
+app.get('/api/ticket/callback', callbackLimit, async (req, res) => {
+  const session = req.session;
+  req.session = null;
+  if (!session?.oauthState || Date.now() - session.issuedAt > 10 * 60 * 1000 || typeof req.query.state !== 'string' || req.query.state !== session.oauthState) {
+    return htmlError(res, 400, 'Please start again', 'The Discord sign-in link expired or could not be verified. Return to ranks and start a new ticket.');
+  }
+  if (req.query.error) return htmlError(res, 400, 'Discord sign-in cancelled', 'No ticket was created. Return to ranks if you want to start again.');
+  if (typeof req.query.code !== 'string') return htmlError(res, 400, 'Sign-in incomplete', 'Discord did not return a sign-in code. Please start again from the ranks page.');
+
+  try {
+    const product = products.get(session.itemId);
+    const minecraftUsername = String(session.minecraftUsername || '');
+    if (!product) return htmlError(res, 400, 'Rank not found', 'Choose a rank from the official store to start a support ticket.');
+    if (!/^[A-Za-z0-9_]{3,16}$/.test(minecraftUsername)) return htmlError(res, 400, 'Checkout details expired', 'Return to the ranks page and enter your Minecraft username again.');
+
+    const tokenResponse = await fetch(`${apiBase}/oauth2/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: process.env.DISCORD_CLIENT_ID,
+        client_secret: process.env.DISCORD_CLIENT_SECRET,
+        grant_type: 'authorization_code',
+        code: req.query.code,
+        redirect_uri: process.env.DISCORD_REDIRECT_URI
+      })
+    });
+    const token = await tokenResponse.json().catch(() => null);
+    if (!tokenResponse.ok || !token?.access_token) throw new Error('Discord OAuth token exchange failed');
+
+    const identityResponse = await fetch(`${apiBase}/users/@me`, { headers: { Authorization: `Bearer ${token.access_token}` } });
+    const user = await identityResponse.json().catch(() => null);
+    if (!identityResponse.ok || !user?.id) throw new Error('Could not read Discord identity');
+
+    const memberResponse = await fetch(`${apiBase}/users/@me/guilds/${orderGuild}/member`, { headers: { Authorization: `Bearer ${token.access_token}` } });
+    if (memberResponse.status === 404) return htmlError(res, 403, 'Join the Selyux SMP Discord first', 'You need to be a member of the Selyux SMP Discord server before a private ticket can be created. Join the server, then click the rank order button again.');
+    if (!memberResponse.ok) throw new Error('Could not verify Discord server membership');
+
+    const channels = await discordRequest(`/guilds/${orderGuild}/channels`);
+    const ticketTopic = `selyux-rank-ticket owner=${user.id} item=${session.itemId}`;
+    const current = channels.find(channel => channel.type === 0 && channel.topic === ticketTopic);
+    let ticket = current;
+    if (!ticket) {
+      const everyone = orderGuild;
+      const botUser = await discordRequest('/users/@me');
+      const viewSendHistory = String((1n << 10n) | (1n << 11n) | (1n << 16n) | (1n << 15n));
+      const overwrites = [
+        { id: everyone, type: 0, deny: String(1n << 10n) },
+        { id: user.id, type: 1, allow: viewSendHistory },
+        { id: botUser.id, type: 1, allow: viewSendHistory },
+        { id: staffRole, type: 0, allow: viewSendHistory }
+      ];
+      if (process.env.DISCORD_BOT_ROLE_ID) overwrites.push({ id: process.env.DISCORD_BOT_ROLE_ID, type: 0, allow: viewSendHistory });
+      const payload = {
+        name: `rank-${session.itemId}-${user.username}`.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').slice(0, 90),
+        type: 0,
+        topic: ticketTopic,
+        permission_overwrites: overwrites
+      };
+      if (process.env.DISCORD_TICKET_CATEGORY_ID) payload.parent_id = process.env.DISCORD_TICKET_CATEGORY_ID;
+      ticket = await discordRequest(`/guilds/${orderGuild}/channels`, { method: 'POST', body: JSON.stringify(payload) });
+    }
+
+    const content = `<@${user.id}> Rank ticket request: **${product.name}** — ${product.price}. Minecraft username: **${minecraftUsername}**. Staff will follow up here and manually confirm the order. This ticket request is not a payment confirmation.`;
+    await discordRequest(`/channels/${ticket.id}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ content, allowed_mentions: { parse: [], users: [user.id], roles: [] } })
+    });
+
+    const link = `https://discord.com/channels/${orderGuild}/${ticket.id}`;
+    const button = `<a class="button button-primary" href="${link}" style="margin-top:20px">Open your Discord ticket ↗</a>`;
+    return res.type('html').send(page('Your rank ticket is ready', current ? `An open ticket already exists for ${product.name}. Your Minecraft username (${minecraftUsername}) has been added to the ticket.` : `A private ticket for ${product.name} has been created. Your Minecraft username (${minecraftUsername}) is included for staff. They will manually confirm the order.`, button));
+  } catch (error) {
+    console.error('Ticket creation failed:', error.message);
+    return htmlError(res, 502, 'Ticket could not be created', 'The Discord connection is unavailable or the bot is missing a required permission. No payment has been made. Please try again later or contact staff in Discord.');
+  }
+});
+
+app.use(express.static(frontendRoot, { extensions: ['html'], index: 'index.html' }));
+app.listen(port, () => console.log(`Selyux SMP store listening on port ${port}`));
