@@ -111,7 +111,6 @@
 
             <nav class="hidden md:flex items-center space-x-7 text-sm font-medium">
                 <a href="index.html" class="page-link text-gray-300 hover:text-red-500 transition-colors flex items-center gap-2"><i class="fa-solid fa-house text-xs text-red-500"></i> Home</a>
-                <a href="index.html#login" class="page-link text-gray-300 hover:text-red-500 transition-colors flex items-center gap-2"><i class="fa-solid fa-right-to-bracket text-xs text-red-500"></i> Login</a>
                 <a href="rank.html" class="page-link text-red-500 transition-colors flex items-center gap-2"><i class="fa-solid fa-crown text-xs text-red-500"></i> Rank</a>
                 <a href="shop.html" class="page-link text-gray-300 hover:text-red-500 transition-colors flex items-center gap-2"><i class="fa-solid fa-shop text-xs text-red-500"></i> Shop</a>
             </nav>
@@ -132,7 +131,6 @@
 
         <div id="mobileMenu" class="hidden md:hidden max-w-7xl mx-auto mt-2 glass-panel rounded-2xl px-5 py-4 flex flex-col gap-4 text-sm font-medium border border-red-500/20">
             <a href="index.html" class="page-link text-gray-300 hover:text-red-500 transition-colors flex items-center gap-2"><i class="fa-solid fa-house text-xs text-red-500"></i> Home</a>
-            <a href="index.html#login" class="page-link text-gray-300 hover:text-red-500 transition-colors flex items-center gap-2"><i class="fa-solid fa-right-to-bracket text-xs text-red-500"></i> Login</a>
             <a href="rank.html" class="page-link text-red-500 transition-colors flex items-center gap-2"><i class="fa-solid fa-crown text-xs text-red-500"></i> Rank</a>
             <a href="shop.html" class="page-link text-gray-300 hover:text-red-500 transition-colors flex items-center gap-2"><i class="fa-solid fa-shop text-xs text-red-500"></i> Shop</a>
         </div>
@@ -146,10 +144,30 @@
                 <i class="fa-solid fa-crown"></i> SERVER RANKS
             </div>
             <h1 class="text-3xl sm:text-5xl font-extrabold text-white mb-4">List <span class="text-red-gradient glow-text">Rank</span></h1>
-            <p class="text-gray-400 text-sm sm:text-base">Each rank unlocks extra kits and perks on the server. Ranks are assigned manually by staff — order via Discord.</p>
+            <p class="text-gray-400 text-sm sm:text-base">Each rank unlocks extra kits and perks on the server. Choose a rank, enter your Minecraft username, and continue through Discord to open a private support ticket.</p>
         </div>
 
         <div id="productsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        <div id="ticketFormModal" class="hidden fixed inset-0 z-[80] bg-black/80 backdrop-blur-sm px-4 py-8 flex items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="ticketFormTitle" aria-hidden="true">
+            <div class="glass-panel rounded-2xl w-full max-w-lg p-6 sm:p-8 border border-red-500/30 relative max-h-[90vh] overflow-y-auto">
+                <button type="button" onclick="closeTicketForm()" aria-label="Close checkout form" class="absolute top-4 right-4 text-gray-400 hover:text-red-400 text-xl"><i class="fa-solid fa-xmark"></i></button>
+                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-950/60 border border-red-500/30 text-red-300 text-[10px] font-mono uppercase tracking-wider"><i class="fa-solid fa-ticket"></i> Rank checkout</div>
+                <h2 id="ticketFormTitle" class="font-heading font-bold text-2xl sm:text-3xl text-white mt-4 mb-2">Your rank order</h2>
+                <p class="text-sm text-gray-400 mb-6">Enter your Minecraft username. Next, sign in with Discord and we’ll create a private ticket for staff.</p>
+                <div class="glass-panel rounded-xl p-4 mb-6 border border-red-500/20 flex items-center justify-between gap-4">
+                    <div><div class="text-[10px] text-gray-500 font-mono uppercase tracking-wider">Selected rank</div><div id="ticketRankName" class="font-heading font-bold text-white mt-1"></div></div>
+                    <div id="ticketRankPrice" class="text-right font-mono font-bold text-red-400"></div>
+                </div>
+                <form action="/api/ticket/start" method="post" class="flex flex-col gap-3">
+                    <input id="ticketItem" name="item" type="hidden" required>
+                    <label for="minecraftUsername" class="text-sm font-bold text-gray-200">Minecraft username (IGN)</label>
+                    <input id="minecraftUsername" name="minecraftUsername" type="text" required minlength="3" maxlength="16" pattern="[A-Za-z0-9_]{3,16}" autocomplete="off" placeholder="Your Minecraft username" title="Use 3–16 letters, numbers, or underscores" class="w-full bg-black/60 border border-red-900/50 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-red-500">
+                    <p class="text-[11px] text-gray-500 -mt-1">Use 3–16 letters, numbers, or underscores. Staff will use this name to identify your player account.</p>
+                    <button type="submit" class="w-full mt-3 py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-900 text-white font-bold text-sm hover:shadow-[0_0_20px_rgba(255,0,50,0.5)] transition-all"><i class="fa-brands fa-discord mr-2"></i>Continue with Discord</button>
+                </form>
+                <p class="text-[11px] text-gray-500 mt-4">Staff will manually confirm your order in the ticket. Submitting this form does not confirm payment.</p>
+            </div>
+        </div>
     </div>
 </section>
 
@@ -184,7 +202,21 @@
         { id: 'investor', name: 'INVESTOR', category: 'rank', price: 7000000, discordUrl: 'https://discord.gg/ESbR2wCGe3', linkLabel: 'CheckOut', linkIcon: 'fa-discord', features: ['Second/Third Owner', '/gmsp', 'Custom Colors', 'Exclusive Discord Role'] }
     ];
     // 40% off on every rank (display only). Change the number, or set it to 0 to remove the discount.
-    window.productsData.forEach(function (p) { p.discount = 30; });
+    const ticketIds = {
+        selyux: 'selyux',
+        selyuxplus: 'selyux-plus',
+        overlord: 'overlord',
+        custom: 'custom',
+        donatur: 'donatur',
+        donaturplus: 'donatur-plus-plus',
+        ultradonatur: 'ultra-donatur',
+        investor: 'investor'
+    };
+    window.productsData.forEach(function (p) {
+        p.discount = 30;
+        p.ticketItem = ticketIds[p.id];
+        p.linkLabel = 'Checkout';
+    });
 </script>
 <script src="app.js"></script>
 </body>

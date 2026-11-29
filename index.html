@@ -111,7 +111,6 @@
 
             <nav class="hidden md:flex items-center space-x-7 text-sm font-medium">
                 <a href="index.html" class="page-link text-red-500 transition-colors flex items-center gap-2"><i class="fa-solid fa-house text-xs text-red-500"></i> Home</a>
-                <a href="index.html#login" class="page-link text-gray-300 hover:text-red-500 transition-colors flex items-center gap-2"><i class="fa-solid fa-right-to-bracket text-xs text-red-500"></i> Login</a>
                 <a href="rank.html" class="page-link text-gray-300 hover:text-red-500 transition-colors flex items-center gap-2"><i class="fa-solid fa-crown text-xs text-red-500"></i> Rank</a>
                 <a href="shop.html" class="page-link text-gray-300 hover:text-red-500 transition-colors flex items-center gap-2"><i class="fa-solid fa-shop text-xs text-red-500"></i> Shop</a>
             </nav>
@@ -132,7 +131,6 @@
 
         <div id="mobileMenu" class="hidden md:hidden max-w-7xl mx-auto mt-2 glass-panel rounded-2xl px-5 py-4 flex flex-col gap-4 text-sm font-medium border border-red-500/20">
             <a href="index.html" class="page-link text-red-500 transition-colors flex items-center gap-2"><i class="fa-solid fa-house text-xs text-red-500"></i> Home</a>
-            <a href="index.html#login" class="page-link text-gray-300 hover:text-red-500 transition-colors flex items-center gap-2"><i class="fa-solid fa-right-to-bracket text-xs text-red-500"></i> Login</a>
             <a href="rank.html" class="page-link text-gray-300 hover:text-red-500 transition-colors flex items-center gap-2"><i class="fa-solid fa-crown text-xs text-red-500"></i> Rank</a>
             <a href="shop.html" class="page-link text-gray-300 hover:text-red-500 transition-colors flex items-center gap-2"><i class="fa-solid fa-shop text-xs text-red-500"></i> Shop</a>
         </div>
@@ -224,29 +222,6 @@
     </div>
 </section>
 
-<section id="login" class="relative py-16 px-4 z-10">
-    <div class="max-w-md mx-auto text-center">
-        <h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-2">Minecraft IGN Login</h2>
-        <p class="text-gray-400 text-sm mb-8">Log in with your in-game name to manage your account.</p>
-
-        <div class="glass-panel rounded-2xl p-6 border border-red-500/20">
-            <form id="loginForm" class="flex flex-col gap-3" onsubmit="handleIgnLogin(event)">
-                <input id="ignInput" type="text" required maxlength="16" placeholder="Enter your Minecraft IGN"
-                       class="w-full bg-black/60 border border-red-900/50 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-red-500">
-                <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-900 text-white font-bold text-sm hover:shadow-[0_0_20px_rgba(255,0,50,0.5)] transition-all">
-                    Login
-                </button>
-            </form>
-            <p class="text-[11px] text-gray-500 mt-4">This is currently a preview — not yet connected to real account verification.</p>
-
-            <div id="loggedInBox" class="hidden mt-5 pt-5 border-t border-red-900/40 flex items-center justify-between">
-                <div class="text-sm text-gray-300">Logged in as <span id="loggedInName" class="text-red-400 font-bold"></span></div>
-                <button onclick="handleIgnLogout()" class="text-xs text-gray-500 hover:text-red-400 transition-colors">Logout</button>
-            </div>
-        </div>
-    </div>
-</section>
-
 <footer class="py-10 border-t border-red-900/50 relative z-10 bg-[#020101] text-xs text-gray-500">
         <div class="max-w-7xl mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-6">
             <div class="flex items-center gap-3">
@@ -266,20 +241,5 @@
 
 
 <script src="app.js"></script>
-<script>
-    function handleIgnLogin(e) {
-        e.preventDefault();
-        const ign = document.getElementById('ignInput').value.trim();
-        if (!ign) return;
-        document.getElementById('loginForm').classList.add('hidden');
-        document.getElementById('loggedInBox').classList.remove('hidden');
-        document.getElementById('loggedInName').innerText = ign;
-    }
-    function handleIgnLogout() {
-        document.getElementById('loginForm').classList.remove('hidden');
-        document.getElementById('loggedInBox').classList.add('hidden');
-        document.getElementById('ignInput').value = '';
-    }
-</script>
 </body>
 </html>

@@ -37,7 +37,11 @@ function renderProducts() {
             .join('');
 
         let actionHTML;
-        if (product.pageUrl) {
+        if (product.ticketItem) {
+            actionHTML = `<button type="button" onclick="openTicketForm('${product.id}')" class="flex-1 py-3 rounded-xl bg-red-900/40 hover:bg-red-600 text-white font-bold text-sm transition-all border border-red-500/50 hover:border-red-400 hover:shadow-[0_0_15px_rgba(255,0,50,0.5)] flex items-center justify-center gap-2">
+                <i class="fa-solid fa-ticket"></i> Checkout
+              </button>`;
+        } else if (product.pageUrl) {
             actionHTML = `<a href="${product.pageUrl}" class="page-link flex-1 py-3 rounded-xl bg-red-900/40 hover:bg-red-600 text-white font-bold text-sm transition-all border border-red-500/50 hover:border-red-400 hover:shadow-[0_0_15px_rgba(255,0,50,0.5)] flex items-center justify-center gap-2">
                 <i class="fa-solid ${product.linkIcon || 'fa-arrow-right'}"></i> ${product.linkLabel || 'View'}
               </a>`;
@@ -128,7 +132,9 @@ function openProductModal(id) {
         .join('');
 
     let actionHTML;
-    if (product.pageUrl) {
+    if (product.ticketItem) {
+        actionHTML = `<button type="button" onclick="closeProductModal(); openTicketForm('${product.id}');" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-900 text-white font-bold hover:shadow-[0_0_20px_rgba(255,0,50,0.5)] transition-all"><i class="fa-solid fa-ticket mr-2"></i>Checkout</button>`;
+    } else if (product.pageUrl) {
         actionHTML = `<a href="${product.pageUrl}" class="page-link block text-center w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-900 text-white font-bold hover:shadow-[0_0_20px_rgba(255,0,50,0.5)] transition-all"><i class="fa-solid ${product.linkIcon || 'fa-arrow-right'} mr-2"></i>${product.linkLabel || 'View'}</a>`;
     } else if (window.CART_ENABLED) {
         actionHTML = `<button onclick="addToCart('${product.id}'); closeProductModal();" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-900 text-white font-bold hover:shadow-[0_0_20px_rgba(255,0,50,0.5)] transition-all"><i class="fa-solid fa-cart-plus mr-2"></i>Add to Cart</button>`;
@@ -144,6 +150,30 @@ function closeProductModal() {
     const modal = document.getElementById('productModal');
     if (modal) modal.classList.add('hidden');
 }
+
+function openTicketForm(id) {
+    const product = (window.productsData || []).find(p => p.id === id);
+    const modal = document.getElementById('ticketFormModal');
+    if (!product || !product.ticketItem || !modal) return;
+    document.getElementById('ticketItem').value = product.ticketItem;
+    document.getElementById('ticketRankName').innerText = product.name;
+    document.getElementById('ticketRankPrice').innerText = formatPrice(finalPrice(product));
+    modal.classList.remove('hidden');
+    modal.setAttribute('aria-hidden', 'false');
+    document.getElementById('minecraftUsername').focus();
+}
+
+function closeTicketForm() {
+    const modal = document.getElementById('ticketFormModal');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.setAttribute('aria-hidden', 'true');
+    }
+}
+
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeTicketForm();
+});
 
 // ===== SHOP TABS: sliding pill + morphing card grid =====
 const TAB_BASE = 'category-btn px-5 py-2.5 rounded-xl font-mono text-xs font-bold transition-colors duration-300';
