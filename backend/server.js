@@ -227,70 +227,12 @@ async function editInteractionReply(interaction, content) {
   });
 }
 
-function modalInput(customId, label, style, required, placeholder, value = '') {
-  const input = { type: 4, custom_id: customId, style, label, required, max_length: style === 2 ? 300 : 16, placeholder };
-  if (required) input.min_length = 3;
-  if (value) input.value = value;
-  return { type: 1, components: [input] };
-}
-
 app.post('/api/discord/interactions', async (req, res) => {
   if (!verifyDiscordInteraction(req)) return res.sendStatus(401);
   const interaction = req.body;
   if (interaction?.type === 1) return res.json({ type: 1 });
 
   const customId = interaction?.data?.custom_id || '';
-  if (interaction?.type === 3 && customId.startsWith('rankform:')) {
-    const [, itemId, ownerId, minecraftUsername] = customId.split(':');
-    if (!products.has(itemId) || interaction.member?.user?.id !== ownerId || !/^[A-Za-z0-9_]{3,16}$/.test(minecraftUsername || '')) {
-      return res.json({ type: 4, data: { content: 'Form ini hanya bisa dibuka oleh pemilik tiket. Silakan hubungi staf jika perlu bantuan.', flags: 64 } });
-    }
-    return res.json({
-      type: 9,
-      data: {
-        custom_id: `ranksubmit:${itemId}:${ownerId}`,
-        title: 'Detail Pesanan Rank',
-        components: [
-          modalInput('minecraft_username', 'Username Minecraft', 1, true, 'Contoh: SelyuxPlayer', minecraftUsername),
-          modalInput('staff_note', 'Catatan untuk staf (opsional)', 2, false, 'Tulis catatan tambahan di sini')
-        ]
-      }
-    });
-  }
-
-  if (interaction?.type === 5 && customId.startsWith('ranksubmit:')) {
-    const [, itemId, ownerId] = customId.split(':');
-    if (!products.has(itemId) || interaction.member?.user?.id !== ownerId) {
-      return res.json({ type: 4, data: { content: 'Form ini bukan milik tiketmu.', flags: 64 } });
-    }
-    const fields = interaction.data?.components || [];
-    const values = Object.fromEntries(fields.flatMap(row => row.components || []).map(field => [field.custom_id, field.value || '']));
-    const minecraftUsername = String(values.minecraft_username || '').trim();
-    const staffNote = String(values.staff_note || '').trim().slice(0, 300);
-    if (!/^[A-Za-z0-9_]{3,16}$/.test(minecraftUsername)) {
-      return res.json({ type: 4, data: { content: 'Username Minecraft harus 3–16 karakter: huruf, angka, atau underscore.', flags: 64 } });
-    }
-    const product = products.get(itemId);
-    const content = `<@&${staffRole}> <@${ownerId}> **Detail pesanan ${product.name} (${product.price})**\nUsername Minecraft: **${escapeHtml(minecraftUsername)}**${staffNote ? `\nCatatan: ${escapeHtml(staffNote)}` : ''}\n
-Staf akan mengonfirmasi pesanan secara manual. Pesan ini bukan konfirmasi pembayaran.`;
-    const message = { content, allowed_mentions: { parse: [], users: [ownerId], roles: [staffRole] }, components: [] };
-    res.json({ type: 5, data: { flags: 64 } });
-    try {
-      await discordRequest(`/channels/${interaction.channel_id}/messages`, { method: 'POST', body: JSON.stringify(message) });
-      await fetch(`${apiBase}/webhooks/${interaction.application_id}/${interaction.token}/messages/@original`, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: 'Form berhasil dikirim ke staf. Kamu bisa lanjut ngobrol di tiket ini.' })
-      });
-    } catch (error) {
-      console.error('Could not post submitted rank form:', error.message);
-      await fetch(`${apiBase}/webhooks/${interaction.application_id}/${interaction.token}/messages/@original`, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: 'Form belum berhasil dikirim. Coba tekan Isi Form lagi atau hubungi staf.' })
-      }).catch(() => {});
-    }
-    return;
-  }
-
   if (interaction?.type === 3 && customId.startsWith('rankclose:')) {
     const [, ownerId] = customId.split(':');
     const member = interaction.member;
@@ -428,14 +370,13 @@ app.get('/api/ticket/callback', callbackLimit, async (req, res) => {
       ticket = await discordRequest(`/guilds/${orderGuild}/channels`, { method: 'POST', body: JSON.stringify(payload) });
     }
 
-    const content = `━━━━━━━━━━━━━━━━━━━━\n**TICKET TRANSCRIPT**\n\n**Customer:** <@${user.id}>\n**Category:** Rank Purchase\n**Product:** ${product.name}\n**Ticket ID:** #${ticketNumber}\n**Handled by:** <@&${staffRole}>\n\n**Payment:** [https://sociabuzz.com/yuxxstar_1](https://sociabuzz.com/yuxxstar_1)\n\n━━━━━━━━━━━━━━━━━━━━\nSelyuxSMP Ticket Purchase\n\nTekan **Isi Form Pesanan** untuk memastikan username Minecraft dan menambahkan catatan.`;
+    const content = `━━━━━━━━━━━━━━━━━━━━\n**TICKET TRANSCRIPT**\n\n**Customer:** <@${user.id}>\n**Category:** Rank Purchase\n**Product:** ${product.name}\n**Ticket ID:** #${ticketNumber}\n**Handled by:** <@&${staffRole}>\n\n**Payment:** [https://sociabuzz.com/yuxxstar_1](https://sociabuzz.com/yuxxstar_1)\n\n━━━━━━━━━━━━━━━━━━━━\nSelyuxSMP Ticket Purchase`;
     await discordRequest(`/channels/${ticket.id}/messages`, {
       method: 'POST',
       body: JSON.stringify({
         content,
         allowed_mentions: { parse: [], users: [user.id], roles: [staffRole] },
         components: [
-          { type: 1, components: [discordButton(`rankform:${session.itemId}:${user.id}:${minecraftUsername}`, 'Isi Form Pesanan')] },
           { type: 1, components: [discordButton(`rankclose:${user.id}`, 'Tutup Tiket', 2)] }
         ]
       })
