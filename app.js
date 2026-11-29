@@ -421,9 +421,9 @@ function proceedToCheckout(index = 0) {
     if (window.SHOP_CART_ENABLED) {
         if (!cart.length) return;
         toggleCart();
-        const summary = cart.map(item => `• ${item.name} — ${formatPrice(finalPrice(item))}`).join('\n');
-        const total = cart.reduce((sum, item) => sum + finalPrice(item), 0);
-        document.getElementById('shopOrderSummary').value = `SelyuxSMP Store Order\n${summary}\nTotal: ${formatPrice(total)}`;
+        document.getElementById('shopOrderForm').reset();
+        document.getElementById('shopOrderForm').classList.remove('hidden');
+        document.getElementById('shopOrderResult').classList.add('hidden');
         document.getElementById('shopCheckoutModal').classList.remove('hidden');
         return;
     }
@@ -438,6 +438,29 @@ function proceedToCheckout(index = 0) {
     document.getElementById('checkoutModal').classList.remove('hidden');
     document.getElementById('checkoutForm').classList.remove('hidden');
     document.getElementById('paymentSuccessBox').classList.add('hidden');
+}
+
+function prepareShopOrder(event) {
+    event.preventDefault();
+    const username = document.getElementById('shopMinecraftUsername').value.trim();
+    const note = document.getElementById('shopOrderNote').value.trim();
+    const items = cart.map(item => `• ${item.name} — ${formatPrice(finalPrice(item))}`).join('\n');
+    const total = cart.reduce((sum, item) => sum + finalPrice(item), 0);
+    const lines = [
+        'SelyuxSMP Store Order',
+        `Minecraft Username: ${username}`,
+        items,
+        `Total: ${formatPrice(total)}`
+    ];
+    if (note) lines.push(`Notes: ${note}`);
+    document.getElementById('shopOrderSummary').value = lines.join('\n');
+    document.getElementById('shopOrderForm').classList.add('hidden');
+    document.getElementById('shopOrderResult').classList.remove('hidden');
+}
+
+function backToShopOrderForm() {
+    document.getElementById('shopOrderResult').classList.add('hidden');
+    document.getElementById('shopOrderForm').classList.remove('hidden');
 }
 
 function closeShopCheckout() {
