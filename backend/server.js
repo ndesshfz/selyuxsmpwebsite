@@ -370,7 +370,7 @@ app.get('/api/ticket/callback', callbackLimit, async (req, res) => {
       ticket = await discordRequest(`/guilds/${orderGuild}/channels`, { method: 'POST', body: JSON.stringify(payload) });
     }
 
-    const content = `━━━━━━━━━━━━━━━━━━━━\n**TICKET TRANSCRIPT**\n\n**Customer:** <@${user.id}>\n**Category:** Rank Purchase\n**Product:** ${product.name}\n**Ticket ID:** #${ticketNumber}\n**Handled by:** <@&${staffRole}>\n\n**Payment:** [https://sociabuzz.com/yuxxstar_1](https://sociabuzz.com/yuxxstar_1)\n\n━━━━━━━━━━━━━━━━━━━━\nSelyuxSMP Ticket Purchase`;
+    const content = `━━━━━━━━━━━━━━━━━━━━\n**TICKET TRANSCRIPT**\n\n**Customer:** <@${user.id}>\n**Category:** Rank Purchase\n**Product:** ${product.name}\n**Ticket ID:** #${ticketNumber}\n**Handled by:** <@&${staffRole}>\n\n**Payment:** https://sociabuzz.com/yuxxstar_1\n\n━━━━━━━━━━━━━━━━━━━━\nSelyuxSMP Ticket Purchase`;
     await discordRequest(`/channels/${ticket.id}/messages`, {
       method: 'POST',
       body: JSON.stringify({
