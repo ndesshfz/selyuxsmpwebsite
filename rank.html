@@ -158,7 +158,7 @@
                     <div><div class="text-[10px] text-gray-500 font-mono uppercase tracking-wider">Selected rank</div><div id="ticketRankName" class="font-heading font-bold text-white mt-1"></div></div>
                     <div id="ticketRankPrice" class="text-right font-mono font-bold text-red-400"></div>
                 </div>
-                <form action="/api/ticket/start" method="post" class="flex flex-col gap-3">
+                <form action="https://selyuxsmp-ticket-backend.vercel.app/api/ticket/start" method="post" class="flex flex-col gap-3">
                     <input id="ticketItem" name="item" type="hidden" required>
                     <label for="minecraftUsername" class="text-sm font-bold text-gray-200">Minecraft username (IGN)</label>
                     <input id="minecraftUsername" name="minecraftUsername" type="text" required minlength="3" maxlength="16" pattern="[A-Za-z0-9_]{3,16}" autocomplete="off" placeholder="Your Minecraft username" title="Use 3–16 letters, numbers, or underscores" class="w-full bg-black/60 border border-red-900/50 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-red-500">
