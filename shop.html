@@ -123,6 +123,10 @@
                     <span id="copyTooltip" class="absolute -bottom-8 left-1/2 -translate-x-1/2 bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded opacity-0 pointer-events-none transition-opacity">Copied!</span>
                 </button>
 
+                <button type="button" onclick="toggleCart()" class="relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-red-950/50 border border-red-500/40 text-white hover:bg-red-900/70 transition-all" aria-label="Open cart">
+                    <i class="fa-solid fa-cart-shopping text-red-400"></i><span class="hidden sm:inline">Cart</span>
+                    <span id="cartBadge" class="min-w-5 h-5 px-1 rounded-full bg-red-600 text-white text-[10px] inline-flex items-center justify-center">0</span>
+                </button>
                 <button id="mobileMenuBtn" class="md:hidden text-gray-300 hover:text-red-500 text-2xl focus:outline-none ml-1">
                     <i class="fa-solid fa-bars"></i>
                 </button>
@@ -160,6 +164,23 @@
         </div>
 
         <div id="productsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"></div>
+        <div id="cartDrawer" class="opacity-0 pointer-events-none fixed inset-0 z-[75] bg-black/70 backdrop-blur-sm transition-opacity" onclick="if(event.target===this)toggleCart()" aria-hidden="true">
+            <aside id="cartPanel" class="translate-x-full ml-auto h-full w-full max-w-md glass-panel border-l border-red-500/30 p-6 flex flex-col transition-transform duration-300" aria-label="Shopping cart">
+                <div class="flex items-center justify-between mb-6"><div><div class="text-xs text-red-400 font-mono uppercase tracking-widest">Selyux SMP Store</div><h2 class="text-2xl text-white font-bold">Your Cart</h2></div><button type="button" onclick="toggleCart()" class="text-gray-400 hover:text-white text-2xl" aria-label="Close cart"><i class="fa-solid fa-xmark"></i></button></div>
+                <div id="cartItemsList" class="space-y-3 flex-1 overflow-y-auto"><div class="text-center py-10 text-gray-500 text-sm"><i class="fa-solid fa-box-open text-3xl mb-3 opacity-50 block"></i>Your cart is empty.</div></div>
+                <div class="border-t border-red-900/50 pt-5 mt-4"><div class="flex justify-between text-sm text-gray-300 mb-4"><span>Total</span><strong id="cartTotalPrice" class="text-red-400 font-mono">Rp 0</strong></div><button id="btnCheckout" type="button" onclick="proceedToCheckout()" disabled class="w-full py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-900 text-white font-bold disabled:opacity-40 disabled:cursor-not-allowed"><i class="fa-solid fa-brands fa-discord mr-2"></i>Review order</button><p class="text-[11px] text-gray-500 mt-3">Copy your order summary and send it to our Discord support team.</p></div>
+            </aside>
+        </div>
+        <div id="shopCheckoutModal" class="hidden fixed inset-0 z-[85] bg-black/80 backdrop-blur-sm px-4 py-8 flex items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="shopCheckoutTitle">
+            <div class="glass-panel rounded-2xl w-full max-w-lg p-6 sm:p-8 border border-red-500/30 relative">
+                <button type="button" onclick="closeShopCheckout()" class="absolute top-4 right-4 text-gray-400 hover:text-red-400 text-xl" aria-label="Close order summary"><i class="fa-solid fa-xmark"></i></button>
+                <h2 id="shopCheckoutTitle" class="font-heading font-bold text-2xl text-white mb-2">Review your order</h2>
+                <p class="text-sm text-gray-400 mb-4">Copy this summary, then send it to the support team in Discord.</p>
+                <textarea id="shopOrderSummary" readonly class="w-full min-h-36 rounded-xl bg-black/60 border border-red-900/50 p-4 text-sm text-gray-200 font-mono focus:outline-none focus:border-red-500"></textarea>
+                <button type="button" onclick="copyShopOrder()" class="w-full mt-4 py-3 rounded-xl bg-red-800 hover:bg-red-700 text-white font-bold"><i class="fa-solid fa-copy mr-2"></i>Copy order details</button>
+                <a href="https://discord.gg/ESbR2wCGe3" target="_blank" rel="noopener" class="block text-center w-full mt-3 py-3 rounded-xl border border-red-500/40 text-white hover:bg-red-950/60"><i class="fa-brands fa-discord mr-2"></i>Continue to Discord</a>
+            </div>
+        </div>
     </div>
 </section>
 
@@ -182,7 +203,8 @@
 
 
 <script>
-    window.CART_ENABLED = false;
+    window.CART_ENABLED = true;
+    window.SHOP_CART_ENABLED = true;
     window.productsData = [
         { id: 'sch-small', name: 'Small Schematic', category: 'schematic', price: 35000, discordUrl: 'https://discord.gg/ESbR2wCGe3', features: ['Simple starter base', 'Easy to paste', 'Beginner friendly'] },
         { id: 'sch-medium',    name: 'Medium Schematic',    category: 'schematic', price: 65000, discordUrl: 'https://discord.gg/ESbR2wCGe3', features: ['Auto farm design', 'Efficient layout', 'All crop types'] },
@@ -201,6 +223,6 @@
     ];
     currentCategory = 'schematic';
 </script>
-<script src="app.js"></script>
+<script src="app.js?v=shop-cart-1"></script>
 </body>
 </html>

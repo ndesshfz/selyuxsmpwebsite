@@ -269,10 +269,14 @@ function filterCategory(cat, opts) {
 function addToCart(id) {
     const product = (window.productsData || []).find(p => p.id === id);
     if (!product) return;
-    if (window.RANK_CART_ENABLED && cart.some(item => item.id === id)) return;
+    if (cart.some(item => item.id === id)) {
+        showCartToast(`${product.name} is already in your cart`);
+        return;
+    }
     cart.push(product);
     saveCart();
     updateCartUI();
+    showCartToast(`${product.name} added to cart`);
 
     const cartBadge = document.getElementById('cartBadge');
     if (cartBadge) {
@@ -288,13 +292,33 @@ function removeFromCart(index) {
 }
 
 function saveCart() {
-    try { sessionStorage.setItem('selyux_rank_cart', JSON.stringify(cart.map(item => item.id))); } catch (e) {}
+    const key = window.SHOP_CART_ENABLED ? 'selyux_shop_cart' : 'selyux_rank_cart';
+    try { sessionStorage.setItem(key, JSON.stringify(cart.map(item => item.id))); } catch (e) {}
+}
+
+function showCartToast(message) {
+    let toast = document.getElementById('cartToast');
+    if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'cartToast';
+        toast.className = 'fixed bottom-5 right-5 z-[100] max-w-[calc(100vw-2rem)] flex items-center gap-3 rounded-xl border border-red-500/40 bg-[#160707]/95 px-4 py-3 text-sm text-white shadow-[0_0_25px_rgba(255,0,50,0.25)] opacity-0 translate-y-3 transition-all duration-300';
+        const text = document.createElement('span'); text.id = 'cartToastText';
+        const button = document.createElement('button'); button.type = 'button'; button.textContent = 'View cart';
+        button.className = 'shrink-0 rounded-lg bg-red-700 px-3 py-2 text-xs font-bold hover:bg-red-600';
+        button.onclick = () => { const drawer = document.getElementById('cartDrawer'); if (drawer) toggleCart(); };
+        toast.append(text, button); document.body.appendChild(toast);
+    }
+    document.getElementById('cartToastText').textContent = message;
+    requestAnimationFrame(() => toast.classList.remove('opacity-0', 'translate-y-3'));
+    clearTimeout(window.cartToastTimer);
+    window.cartToastTimer = setTimeout(() => toast.classList.add('opacity-0', 'translate-y-3'), 3200);
 }
 
 function restoreCart() {
-    if (!window.RANK_CART_ENABLED) return;
+    if (!window.RANK_CART_ENABLED && !window.SHOP_CART_ENABLED) return;
     try {
-        const ids = JSON.parse(sessionStorage.getItem('selyux_rank_cart') || '[]');
+        const key = window.SHOP_CART_ENABLED ? 'selyux_shop_cart' : 'selyux_rank_cart';
+        const ids = JSON.parse(sessionStorage.getItem(key) || '[]');
         cart = ids.map(id => (window.productsData || []).find(product => product.id === id)).filter(Boolean);
     } catch (e) { cart = []; }
 }
@@ -327,13 +351,16 @@ function updateCartUI() {
     cart.forEach((item, index) => {
         const itemPrice = finalPrice(item);
         total += itemPrice;
+        const itemCheckout = window.RANK_CART_ENABLED
+            ? `<button type="button" onclick="proceedToCheckout(${index})" class="px-3 py-2 rounded-lg bg-red-900/60 hover:bg-red-700 text-white text-xs font-bold">Checkout</button>`
+            : '';
         list.innerHTML += `
             <div class="glass-panel p-3 rounded-xl flex items-center justify-between border border-red-900/40">
                 <div>
                     <div class="text-sm font-bold text-white">${item.name}</div>
                     <div class="text-xs font-mono text-red-400">${formatPrice(itemPrice)}</div>
                 </div>
-                <div class="flex items-center gap-2"><button type="button" onclick="proceedToCheckout(${index})" class="px-3 py-2 rounded-lg bg-red-900/60 hover:bg-red-700 text-white text-xs font-bold">Checkout</button><button type="button" onclick="removeFromCart(${index})" aria-label="Remove ${item.name}" class="text-gray-500 hover:text-red-500 p-2"><i class="fa-solid fa-trash"></i></button></div>
+                <div class="flex items-center gap-2">${itemCheckout}<button type="button" onclick="removeFromCart(${index})" aria-label="Remove ${item.name}" class="text-gray-500 hover:text-red-500 p-2"><i class="fa-solid fa-trash"></i></button></div>
             </div>
         `;
     });
@@ -362,6 +389,15 @@ function toggleCart() {
 
 // ===== CHECKOUT (simulated — no real payment gateway wired up yet) =====
 function proceedToCheckout(index = 0) {
+    if (window.SHOP_CART_ENABLED) {
+        if (!cart.length) return;
+        toggleCart();
+        const summary = cart.map(item => `• ${item.name} — ${formatPrice(finalPrice(item))}`).join('\n');
+        const total = cart.reduce((sum, item) => sum + finalPrice(item), 0);
+        document.getElementById('shopOrderSummary').value = `SelyuxSMP Store Order\n${summary}\nTotal: ${formatPrice(total)}`;
+        document.getElementById('shopCheckoutModal').classList.remove('hidden');
+        return;
+    }
     if (window.RANK_CART_ENABLED) {
         const product = cart[index];
         if (!product) return;
@@ -373,6 +409,23 @@ function proceedToCheckout(index = 0) {
     document.getElementById('checkoutModal').classList.remove('hidden');
     document.getElementById('checkoutForm').classList.remove('hidden');
     document.getElementById('paymentSuccessBox').classList.add('hidden');
+}
+
+function closeShopCheckout() {
+    const modal = document.getElementById('shopCheckoutModal');
+    if (modal) modal.classList.add('hidden');
+}
+
+async function copyShopOrder() {
+    const summary = document.getElementById('shopOrderSummary');
+    if (!summary) return;
+    try {
+        await navigator.clipboard.writeText(summary.value);
+        showCartToast('Order details copied. Paste them in the Discord support channel.');
+    } catch (e) {
+        summary.focus(); summary.select();
+        showCartToast('Select and copy the order details, then paste them in Discord.');
+    }
 }
 
 function closeCheckoutModal() {
