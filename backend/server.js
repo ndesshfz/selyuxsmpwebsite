@@ -6,6 +6,7 @@ import express from 'express';
 import cookieSession from 'cookie-session';
 import { rateLimit } from 'express-rate-limit';
 import { waitUntil } from '@vercel/functions';
+import { put } from '@vercel/blob';
 
 const app = express();
 const backendRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -186,21 +187,12 @@ function discordButton(customId, label, style = 1) {
   return { type: 2, style, label, custom_id: customId };
 }
 
-async function discordUpload(route, payload, filename, contents) {
-  const form = new FormData();
-  form.set('payload_json', JSON.stringify(payload));
-  form.set('files[0]', new Blob([contents], { type: 'text/html;charset=utf-8' }), filename);
-  const response = await fetch(`${apiBase}${route}`, {
-    method: 'POST',
-    headers: { Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}` },
-    body: form
+async function saveTranscriptToBlob(pathname, contents) {
+  return put(pathname, contents, {
+    access: 'private',
+    addRandomSuffix: false,
+    contentType: 'text/html; charset=utf-8'
   });
-  const body = await response.json().catch(() => null);
-  if (!response.ok) {
-    console.error('Discord transcript upload error', response.status, body?.message || 'No response details');
-    throw new Error(`Discord transcript upload failed (${response.status})`);
-  }
-  return body;
 }
 
 function transcriptHtml(messages, channel, handledBy) {
@@ -260,10 +252,7 @@ app.post('/api/discord/interactions', async (req, res) => {
       }
       const html = transcriptHtml(messages, channel, member.user);
       const ticketNumber = channel.topic?.match(/ticket=(\d+)/)?.[1] || channel.id;
-      await discordUpload(`/channels/${channelId}/messages`, {
-        content: `Transcript tiket #${ticketNumber} sudah dibuat otomatis saat tiket ditutup.`,
-        allowed_mentions: { parse: [], users: [], roles: [] }
-      }, `ticket-${ticketNumber}-transcript.html`, html);
+      await saveTranscriptToBlob(`transcripts/ticket-${ticketNumber}-${channelId}.html`, html);
 
       const sendMessages = 1n << 11n;
       const overwrites = (channel.permission_overwrites || []).map(overwrite => overwrite.type === 1 && overwrite.id === ownerId
@@ -277,7 +266,7 @@ app.post('/api/discord/interactions', async (req, res) => {
         method: 'PATCH',
         body: JSON.stringify({ content: 'Tiket ditutup. Transcript HTML sudah dilampirkan di channel.', components: [{ type: 1, components: [{ ...discordButton('rankclosed', 'Tiket ditutup', 2), disabled: true }] }] })
       });
-      await editInteractionReply(interaction, `Tiket ditutup. Transcript ${messages.length} pesan sudah dilampirkan di channel.`);
+      await editInteractionReply(interaction, `Tiket ditutup. Transcript ${messages.length} pesan tersimpan sebagai file HTML di Vercel Blob.`);
     } catch (error) {
       console.error('Could not close ticket or create transcript:', error.message);
       await editInteractionReply(interaction, 'Transcript atau penutupan tiket gagal. Coba lagi atau minta bantuan staf.').catch(() => {});
