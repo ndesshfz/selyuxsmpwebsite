@@ -292,8 +292,14 @@ function removeFromCart(index) {
 }
 
 function saveCart() {
-    const key = window.SHOP_CART_ENABLED ? 'selyux_shop_cart' : 'selyux_rank_cart';
-    try { sessionStorage.setItem(key, JSON.stringify(cart.map(item => item.id))); } catch (e) {}
+    const items = cart.map(item => ({
+        id: item.id,
+        name: item.name,
+        price: item.price,
+        discount: item.discount || 0,
+        ticketItem: item.ticketItem || null
+    }));
+    try { localStorage.setItem('selyux_store_cart', JSON.stringify(items)); } catch (e) {}
 }
 
 function animateCartFly(sourceButton) {
@@ -346,9 +352,21 @@ function showCartToast(message) {
 function restoreCart() {
     if (!window.RANK_CART_ENABLED && !window.SHOP_CART_ENABLED) return;
     try {
-        const key = window.SHOP_CART_ENABLED ? 'selyux_shop_cart' : 'selyux_rank_cart';
-        const ids = JSON.parse(sessionStorage.getItem(key) || '[]');
-        cart = ids.map(id => (window.productsData || []).find(product => product.id === id)).filter(Boolean);
+        let savedItems = JSON.parse(localStorage.getItem('selyux_store_cart') || '[]');
+        if (!savedItems.length) {
+            const legacyKey = window.SHOP_CART_ENABLED ? 'selyux_shop_cart' : 'selyux_rank_cart';
+            const legacyIds = JSON.parse(sessionStorage.getItem(legacyKey) || '[]');
+            savedItems = legacyIds.map(id => (window.productsData || []).find(product => product.id === id)).filter(Boolean);
+        }
+        cart = savedItems.filter(item => item && typeof item.id === 'string' && typeof item.name === 'string' && Number.isFinite(Number(item.price)))
+            .map(item => (window.productsData || []).find(product => product.id === item.id) || {
+                id: item.id,
+                name: item.name,
+                price: Number(item.price),
+                discount: Number(item.discount) || 0,
+                ticketItem: typeof item.ticketItem === 'string' ? item.ticketItem : null
+            });
+        if (cart.length) saveCart();
     } catch (e) { cart = []; }
 }
 
@@ -380,7 +398,7 @@ function updateCartUI() {
     cart.forEach((item, index) => {
         const itemPrice = finalPrice(item);
         total += itemPrice;
-        const itemCheckout = window.RANK_CART_ENABLED
+        const itemCheckout = window.RANK_CART_ENABLED && item.ticketItem
             ? `<button type="button" onclick="proceedToCheckout(${index})" class="px-3 py-2 rounded-lg bg-red-900/60 hover:bg-red-700 text-white text-xs font-bold">Checkout</button>`
             : '';
         list.innerHTML += `
@@ -428,8 +446,11 @@ function proceedToCheckout(index = 0) {
         return;
     }
     if (window.RANK_CART_ENABLED) {
-        const product = cart[index];
-        if (!product) return;
+        const product = cart[index]?.ticketItem ? cart[index] : cart.find(item => item.ticketItem);
+        if (!product) {
+            showCartToast('Shop items can be checked out from the Shop page.');
+            return;
+        }
         toggleCart();
         openTicketForm(product.id);
         return;
