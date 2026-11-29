@@ -49,7 +49,98 @@ const callbackLimit = rateLimit({ windowMs: 10 * 60 * 1000, limit: 20, standardH
 function page(title, message, action = '') {
   const safeTitle = escapeHtml(title);
   const safeMessage = escapeHtml(message);
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101114"><title>${safeTitle} — Selyux SMP</title><link rel="stylesheet" href="/styles.css"></head><body><main class="shell" style="min-height:100vh;display:grid;place-items:center"><section class="community-card" style="width:min(680px,100%);display:block"><div class="eyebrow">SELYUX SMP / RANK SUPPORT</div><h1 style="font:700 clamp(32px,6vw,48px)/1.1 Manrope,sans-serif;letter-spacing:-.05em;margin:20px 0 12px">${safeTitle}</h1><p style="color:#a5a7ac">${safeMessage}</p>${action}</section></main></body></html>`;
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090607">
+  <title>${safeTitle} — Selyux SMP</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: #f7f3f4;
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(125, 18, 28, .28), transparent 55%),
+        radial-gradient(circle at 85% 80%, rgba(73, 8, 16, .2), transparent 32%),
+        #090607;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .12;
+      background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+      background-size: 42px 42px;
+      mask-image: linear-gradient(to bottom, black, transparent 82%);
+    }
+    .shell { position: relative; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+    .community-card {
+      width: min(100%, 680px);
+      display: block;
+      padding: clamp(26px, 6vw, 52px);
+      border: 1px solid rgba(248, 53, 69, .3);
+      border-radius: 24px;
+      background: linear-gradient(145deg, rgba(31, 12, 15, .96), rgba(15, 9, 11, .97));
+      box-shadow: 0 28px 90px rgba(0,0,0,.5), 0 0 46px rgba(168, 20, 34, .12), inset 0 1px rgba(255,255,255,.04);
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 13px;
+      border: 1px solid rgba(248, 53, 69, .25);
+      border-radius: 999px;
+      background: rgba(110, 15, 26, .2);
+      color: #ff737d;
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    .eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #f04452; box-shadow: 0 0 12px rgba(240,68,82,.8); }
+    h1 { margin: 24px 0 14px; font-size: clamp(32px, 6vw, 48px); line-height: 1.08; letter-spacing: -.045em; }
+    .message { margin: 0; color: #b9b0b2; font-size: clamp(15px, 2.2vw, 17px); line-height: 1.75; }
+    .actions { margin-top: 26px; }
+    .button {
+      display: inline-flex;
+      min-height: 48px;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 13px 19px;
+      border: 1px solid rgba(255, 111, 122, .45);
+      border-radius: 12px;
+      color: white;
+      background: linear-gradient(110deg, #d92d3b, #76121d);
+      box-shadow: 0 8px 24px rgba(184, 22, 37, .22);
+      font-size: 14px;
+      font-weight: 750;
+      text-decoration: none;
+      transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    }
+    .button:hover { transform: translateY(-1px); border-color: #ff737d; box-shadow: 0 12px 30px rgba(184, 22, 37, .34); }
+    .button:focus-visible { outline: 3px solid #ff9aa1; outline-offset: 3px; }
+    .note { margin: 28px 0 0; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.08); color: #81777a; font-size: 12px; line-height: 1.6; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="community-card" aria-labelledby="page-title">
+      <div class="eyebrow">SELYUX SMP / RANK SUPPORT</div>
+      <h1 id="page-title">${safeTitle}</h1>
+      <p class="message">${safeMessage}</p>
+      ${action ? `<div class="actions">${action}</div>` : ''}
+      <p class="note">Selyux SMP Network · Rank orders are handled manually by staff. This page does not confirm payment.</p>
+    </section>
+  </main>
+</body>
+</html>`;
 }
 
 function escapeHtml(value) {
