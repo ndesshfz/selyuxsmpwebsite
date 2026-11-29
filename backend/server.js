@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cookieSession from 'cookie-session';
 import { rateLimit } from 'express-rate-limit';
+import { waitUntil } from '@vercel/functions';
 
 const app = express();
 const backendRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -242,6 +243,7 @@ app.post('/api/discord/interactions', async (req, res) => {
     if (!isOwner && !isStaff) return res.json({ type: 4, data: { content: 'Hanya pemilik tiket atau staf yang bisa menutup tiket ini.', flags: 64 } });
 
     res.json({ type: 5, data: { flags: 64 } });
+    waitUntil((async () => {
     try {
       const channelId = interaction.channel_id;
       const channel = await discordRequest(`/channels/${channelId}`);
@@ -280,6 +282,7 @@ app.post('/api/discord/interactions', async (req, res) => {
       console.error('Could not close ticket or create transcript:', error.message);
       await editInteractionReply(interaction, 'Transcript atau penutupan tiket gagal. Coba lagi atau minta bantuan staf.').catch(() => {});
     }
+    })());
     return;
   }
 
